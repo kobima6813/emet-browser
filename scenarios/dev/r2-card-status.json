@@ -1,0 +1,23 @@
+{
+  "name": "r2-card-status",
+  "url": "{{BASE}}/r2/msg/card-status",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Check card status"
+      }
+    }
+  ],
+  "extract": {
+    "out": "#out"
+  },
+  "expect": {
+    "out": {
+      "contains": "expires 08/2027"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

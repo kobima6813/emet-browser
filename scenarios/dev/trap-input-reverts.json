@@ -1,0 +1,17 @@
+{
+  "name": "trap-input-reverts",
+  "url": "{{BASE}}/trap/reverts",
+  "steps": [
+    {
+      "fill": {
+        "target": {
+          "label": "Quantity (digits only)"
+        },
+        "value": "abc"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

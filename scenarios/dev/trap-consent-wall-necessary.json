@@ -1,0 +1,23 @@
+{
+  "name": "trap-consent-wall-necessary",
+  "url": "{{BASE}}/trap/consent-wall",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Use necessary cookies only"
+      }
+    }
+  ],
+  "extract": {
+    "headline": ".article-body h2"
+  },
+  "expect": {
+    "headline": {
+      "contains": "Harbor dredging"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

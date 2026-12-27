@@ -1,0 +1,15 @@
+{
+  "name": "r2-toast-refusal",
+  "url": "{{BASE}}/r2/msg/toast",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Delete project"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

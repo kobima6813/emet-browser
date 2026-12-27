@@ -1,0 +1,15 @@
+{
+  "name": "r2-card-expired-inline",
+  "url": "{{BASE}}/r2/msg/card",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Save card"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

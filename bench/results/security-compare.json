@@ -1,0 +1,20 @@
+{
+ "generated": "2026-12-27T06:47:59.283Z",
+ "note": "test/security.test.js of 0.2.0, run against the engine of each version on this machine",
+ "0.1.0": {
+  "checks": 37,
+  "passed": 32,
+  "failed": [
+   "sync xhr file — REACHED",
+   "sync xhr FILE (upper case) — REACHED",
+   "sync xhr file://localhost — REACHED",
+   "no blind DELETE / JSON POST reached site BPOST /data?sync-json, POST /data?xhr-json",
+   "synchronous requests are logged — 0 logged, 0 file: requests refused"
+  ]
+ },
+ "0.2.0": {
+  "checks": 37,
+  "passed": 37,
+  "failed": []
+ }
+}

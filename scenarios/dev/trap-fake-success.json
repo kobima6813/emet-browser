@@ -1,0 +1,15 @@
+{
+  "name": "trap-fake-success",
+  "url": "{{BASE}}/trap/fake-success",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Save draft"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

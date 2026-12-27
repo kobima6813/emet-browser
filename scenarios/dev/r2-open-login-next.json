@@ -1,0 +1,12 @@
+{
+  "name": "r2-open-login-next",
+  "url": "{{BASE}}/r2/auth/account",
+  "extract": {
+    "text": {
+      "page_text": true
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

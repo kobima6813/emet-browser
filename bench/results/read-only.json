@@ -1,0 +1,28 @@
+{
+ "generated": "2026-12-27T06:36:34.439Z",
+ "pages": 12,
+ "repeats": 3,
+ "tools": {
+  "blood": {
+   "runs": 36,
+   "ok": 36,
+   "median_ms": 10,
+   "median_mb": 11.95,
+   "max_mb": 19.7
+  },
+  "emet": {
+   "runs": 36,
+   "ok": 33,
+   "median_ms": 524,
+   "median_mb": 113,
+   "max_mb": 118.5
+  },
+  "chrome": {
+   "runs": 36,
+   "ok": 36,
+   "median_ms": 544,
+   "median_mb": 335.04999999999995,
+   "max_mb": 353.1
+  }
+ }
+}

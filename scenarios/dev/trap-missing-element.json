@@ -1,0 +1,15 @@
+{
+  "name": "trap-missing-element",
+  "url": "{{BASE}}/docs/",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Start free trial"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

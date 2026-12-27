@@ -1,0 +1,296 @@
+{
+ "probes": 337,
+ "identical": 279,
+ "different": [
+  {
+   "probe": "window.Worker",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.SharedWorker",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.indexedDB",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "window.caches",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "window.Notification",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.innerHeight",
+   "light": "768",
+   "chromium": "600"
+  },
+  {
+   "probe": "window.outerWidth",
+   "light": "1024",
+   "chromium": "1280"
+  },
+  {
+   "probe": "window.OffscreenCanvas",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.createImageBitmap",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.navigation",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "window.trustedTypes",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "window.scheduler",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "window.speechSynthesis",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "window.IdleDeadline",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.Animation",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.KeyframeEffect",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.FontFace",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.Path2D",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.ImageData",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.SpeechRecognition",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.PaymentRequest",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.Geolocation",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "navigator.serviceWorker",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "navigator.permissions",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "navigator.geolocation",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "navigator.mediaDevices",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "navigator.userAgentData",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "navigator.locks",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "navigator.storage",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "elementFromPoint(50,50)",
+   "light": "null",
+   "chromium": "element"
+  },
+  {
+   "probe": "document.hasFocus()",
+   "light": "true",
+   "chromium": "false"
+  },
+  {
+   "probe": "document.startViewTransition",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "document.caretRangeFromPoint",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "Element.requestFullscreen",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "Element.computedStyleMap",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "HTMLElement.hidden=until-found",
+   "light": "",
+   "chromium": "until-found"
+  },
+  {
+   "probe": "HTMLInputElement.showPicker",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "HTMLImageElement.loading",
+   "light": "false",
+   "chromium": "true"
+  },
+  {
+   "probe": "history.scrollRestoration",
+   "light": "undefined",
+   "chromium": "auto"
+  },
+  {
+   "probe": "performance.memory",
+   "light": "undefined",
+   "chromium": "object"
+  },
+  {
+   "probe": "Blob.stream",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "declarative shadow DOM (setHTMLUnsafe)",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "contenteditable execCommand insertText",
+   "light": "false:",
+   "chromium": "true:hi"
+  },
+  {
+   "probe": "svg createSVGPoint",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "document.activeElement",
+   "light": "BODY",
+   "chromium": "INPUT"
+  },
+  {
+   "probe": "autofocus",
+   "light": "false",
+   "chromium": "true"
+  },
+  {
+   "probe": "enterKeyHint",
+   "light": "false",
+   "chromium": "true"
+  },
+  {
+   "probe": "window.getScreenDetails",
+   "light": "undefined",
+   "chromium": "function"
+  },
+  {
+   "probe": "window.crossOriginIsolated",
+   "light": "undefined",
+   "chromium": "boolean"
+  },
+  {
+   "probe": "img.decode()",
+   "light": "decoded",
+   "chromium": "TIMEOUT"
+  },
+  {
+   "probe": "dynamic import()",
+   "light": "THROWS Error: Cannot find module '/mod.js' imported from /home/claude/emet",
+   "chromium": "mod"
+  },
+  {
+   "probe": "EventSource message",
+   "light": "TIMEOUT",
+   "chromium": "msg hello"
+  },
+  {
+   "probe": "indexedDB open",
+   "light": "THROWS TypeError: Cannot read properties of undefined (reading 'open')",
+   "chromium": "open"
+  },
+  {
+   "probe": "Worker echo",
+   "light": "THROWS TypeError: Worker is not a constructor",
+   "chromium": "2"
+  },
+  {
+   "probe": "clipboard.writeText",
+   "light": "ok",
+   "chromium": "rejected NotAllowedError"
+  },
+  {
+   "probe": "focus/blur events",
+   "light": "fb",
+   "chromium": "TIMEOUT"
+  },
+  {
+   "probe": "focusin bubbles",
+   "light": "fired",
+   "chromium": "TIMEOUT"
+  },
+  {
+   "probe": "unhandledrejection event",
+   "light": "TIMEOUT",
+   "chromium": "fired"
+  }
+ ]
+}

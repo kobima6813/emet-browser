@@ -1,0 +1,39 @@
+{
+  "name": "dyn-hebrew",
+  "url": "{{BASE}}/dyn/hebrew",
+  "steps": [
+    {
+      "fill": {
+        "target": {
+          "label": "שם מלא"
+        },
+        "value": "דנה"
+      }
+    },
+    {
+      "select": {
+        "target": {
+          "label": "נושא הפנייה"
+        },
+        "value": "תמיכה טכנית"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "שליחה"
+      }
+    }
+  ],
+  "extract": {
+    "msg": "#msg"
+  },
+  "expect": {
+    "msg": {
+      "contains": "תודה, דנה"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

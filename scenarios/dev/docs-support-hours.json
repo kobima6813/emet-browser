@@ -1,0 +1,15 @@
+{
+  "name": "docs-support-hours",
+  "url": "{{BASE}}/docs/pricing",
+  "extract": {
+    "hours": {
+      "label": "Support hours"
+    }
+  },
+  "expect": {
+    "hours": "09:00–17:00 UTC"
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

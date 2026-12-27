@@ -1,0 +1,40 @@
+{
+  "name": "dyn-fetch-table",
+  "url": "{{BASE}}/dyn/fetch-table",
+  "steps": [
+    {
+      "wait": {
+        "target": "#traffic tbody tr"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Next page"
+      }
+    },
+    {
+      "wait": {
+        "text": "Page 2 of 4"
+      }
+    }
+  ],
+  "extract": {
+    "city": {
+      "table": "#traffic",
+      "where": {
+        "#": {
+          "equals": "7"
+        }
+      },
+      "column": "City",
+      "first": true
+    }
+  },
+  "expect": {
+    "city": "Barcelona"
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

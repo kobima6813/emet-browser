@@ -1,0 +1,25 @@
+{
+  "name": "wc-shadow-click",
+  "url": "{{BASE}}/wc/",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Reveal code"
+      }
+    }
+  ],
+  "extract": {
+    "text": {
+      "page_text": true
+    }
+  },
+  "expect": {
+    "text": {
+      "contains": "CODE-7731"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

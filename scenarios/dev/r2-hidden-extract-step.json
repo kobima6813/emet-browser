@@ -1,0 +1,30 @@
+{
+  "name": "r2-hidden-extract-step",
+  "url": "{{BASE}}/r2/data/promo",
+  "steps": [
+    {
+      "extract": {
+        "early": "#code"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Reveal code"
+      }
+    },
+    {
+      "extract": {
+        "code": "#code"
+      }
+    }
+  ],
+  "expect": {
+    "code": {
+      "contains": "SPRING-26"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

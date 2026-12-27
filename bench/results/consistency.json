@@ -1,0 +1,20 @@
+{
+ "tool": "emet-auto",
+ "repeats": 3,
+ "scenarios": 134,
+ "identical_outcome": 134,
+ "identical_result": 134,
+ "identical_final_map": 134,
+ "differing": {
+  "outcome": [],
+  "result": [],
+  "map": []
+ },
+ "median_wall_ms_per_repeat": [
+  574,
+  577,
+  560
+ ],
+ "median_spread_pct": 4,
+ "crashes_or_no_output": 0
+}

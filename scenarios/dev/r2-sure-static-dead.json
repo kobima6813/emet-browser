@@ -1,0 +1,15 @@
+{
+  "name": "r2-sure-static-dead",
+  "url": "{{BASE}}/r2/sure/",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Print"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

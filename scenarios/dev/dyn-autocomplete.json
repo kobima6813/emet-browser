@@ -1,0 +1,35 @@
+{
+  "name": "dyn-autocomplete",
+  "url": "{{BASE}}/dyn/autocomplete",
+  "steps": [
+    {
+      "type": {
+        "target": {
+          "label": "City"
+        },
+        "value": "Li"
+      }
+    },
+    {
+      "wait": {
+        "target": "#sugg li"
+      }
+    },
+    {
+      "click": {
+        "text": "Lisbon"
+      }
+    }
+  ],
+  "extract": {
+    "info": "#info"
+  },
+  "expect": {
+    "info": {
+      "contains": "545,000"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "trap-dead-button",
+  "url": "{{BASE}}/trap/dead",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Save changes"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

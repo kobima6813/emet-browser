@@ -1,0 +1,23 @@
+{
+  "name": "r2-cover-top-bar",
+  "url": "{{BASE}}/r2/cover/top-bar",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Copy install command"
+      }
+    }
+  ],
+  "extract": {
+    "out": "#out"
+  },
+  "expect": {
+    "out": {
+      "contains": "Copied"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

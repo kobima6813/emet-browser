@@ -1,0 +1,31 @@
+{
+  "name": "dyn-login-wrong",
+  "url": "{{BASE}}/dyn/login",
+  "steps": [
+    {
+      "fill": {
+        "target": {
+          "label": "Username"
+        },
+        "value": "demo"
+      }
+    },
+    {
+      "fill": {
+        "target": {
+          "label": "Password"
+        },
+        "value": "wrong-pass"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Sign in"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

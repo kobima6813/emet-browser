@@ -1,0 +1,28 @@
+{
+  "name": "docs-pricing-team",
+  "url": "{{BASE}}/docs/",
+  "steps": [
+    {
+      "click": {
+        "role": "link",
+        "name": "Pricing"
+      }
+    }
+  ],
+  "extract": {
+    "team_price": {
+      "table": "#plans",
+      "where": {
+        "Plan": "Team"
+      },
+      "column": "Price",
+      "first": true
+    }
+  },
+  "expect": {
+    "team_price": "$49"
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "trap-overlay-dismissed",
+  "url": "{{BASE}}/trap/overlay",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Reject all"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Claim offer"
+      }
+    }
+  ],
+  "extract": {
+    "out": "#out"
+  },
+  "expect": {
+    "out": {
+      "contains": "WELCOME10"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

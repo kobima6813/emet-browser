@@ -1,0 +1,23 @@
+{
+  "name": "r2-banner-show-plans",
+  "url": "{{BASE}}/r2/msg/banner",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Show plans"
+      }
+    }
+  ],
+  "extract": {
+    "plans": "#plans"
+  },
+  "expect": {
+    "plans": {
+      "contains": "$49"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "navigations": 600,
+  "steps": 750,
+  "failed": 0,
+  "heap_mb_samples": [
+    43,
+    45,
+    44,
+    44,
+    45,
+    45,
+    45,
+    46,
+    46,
+    46,
+    46,
+    46
+  ],
+  "heap_growth_mb_last_vs_first": 3,
+  "ms_per_navigation": 93,
+  "total_s": 56.1,
+  "node": "v22.24.0"
+}

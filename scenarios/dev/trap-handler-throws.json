@@ -1,0 +1,15 @@
+{
+  "name": "trap-handler-throws",
+  "url": "{{BASE}}/trap/throws",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Export to PDF"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

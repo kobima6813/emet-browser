@@ -1,0 +1,120 @@
+#!/bin/sh
+# emet-safe — the same commands as `emet`, with the light engine locked down.
+#
+# The light engine runs page JavaScript inside a Node process. That is fast and small, but it is not an
+# operating-system sandbox. This launcher adds the seat belts that can be added without extra software:
+#
+#   1. Node's permission model for the process that runs page scripts:
+#        file reads   only emet's own folder and the scenario file you pass
+#        file writes  only a private cache folder and a private hand-off folder
+#        no child processes, no worker threads, no native add-ons
+#   2. a scrubbed environment (no tokens or keys from your shell reach that process)
+#   3. when started as root: that process runs as the unprivileged user "nobody"
+#
+# A page that needs the full browser engine is handed over to a second, ordinary emet process that only
+# drives Chromium (page scripts then run inside Chromium, not inside Node).
+#
+# Node's own documentation says the permission model is not a guarantee against malicious code, so read this
+# as "much harder", not "impossible". For hostile pages use --engine chromium or a container. docs/SECURITY.md
+SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
+DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
+TMP="${TMPDIR:-/tmp}"
+NODE="${EMET_NODE:-node}"
+
+cmd="$1"
+engine=""
+prev=""
+scenario=""
+out=""
+n=0
+for a in "$@"; do
+  n=$((n + 1))
+  case "$prev" in
+    --engine) engine="$a" ;;
+    --out) out="$a" ;;
+  esac
+  case "$a" in
+    --engine=*) engine="${a#--engine=}" ;;
+    --out=*) out="${a#--out=}" ;;
+  esac
+  if [ "$n" = 2 ] && [ "$cmd" = "run" ]; then scenario="$a"; fi
+  prev="$a"
+done
+
+# Nothing to lock down: the Chromium engine keeps page scripts inside the browser.
+if [ "$engine" = "chromium" ] || [ "$cmd" = "doctor" ] || [ -z "$cmd" ] || [ "$cmd" = "help" ] || [ "$cmd" = "--help" ] || [ "$cmd" = "--version" ]; then
+  exec "$DIR/bin/emet" "$@"
+fi
+
+abs() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$(pwd)" "$1" ;; esac; }
+
+WORK="$(mktemp -d "$TMP/emet-safe.XXXXXX")" || exit 3
+trap 'rm -rf "$WORK"' EXIT INT TERM
+
+# a scenario on stdin is saved first: both stages need to read it
+if [ "$cmd" = "run" ] && { [ "$scenario" = "-" ] || [ -z "$scenario" ]; }; then
+  cat > "$WORK/scenario.json"
+  scenario="$WORK/scenario.json"
+  shift
+  [ $# -gt 0 ] && shift
+  set -- run "$scenario" "$@"
+fi
+
+READ="--allow-fs-read=$DIR --allow-fs-read=$WORK"
+# installed as a dependency: its own dependencies may live one folder up
+case "$DIR" in */node_modules/*) READ="$READ --allow-fs-read=${DIR%/node_modules/*}/node_modules" ;; esac
+if [ -n "$scenario" ]; then READ="$READ --allow-fs-read=$(abs "$scenario")"; fi
+
+# extra certificate authorities are public data: copy them where the restricted process can read them
+EXTRA_CA=""
+if [ -n "$NODE_EXTRA_CA_CERTS" ] && [ -r "$NODE_EXTRA_CA_CERTS" ]; then
+  cp "$NODE_EXTRA_CA_CERTS" "$WORK/extra-ca.pem" 2>/dev/null && chmod 644 "$WORK/extra-ca.pem" && EXTRA_CA="$WORK/extra-ca.pem"
+fi
+
+# as root: run the page-script process as "nobody" when that user can read emet's files
+DROP=""
+if [ "$(id -u)" = "0" ] && command -v setpriv >/dev/null 2>&1; then
+  if setpriv --reuid=65534 --regid=65534 --clear-groups test -r "$DIR/src/cli.js" 2>/dev/null &&
+     { [ -z "$scenario" ] || setpriv --reuid=65534 --regid=65534 --clear-groups test -r "$scenario" 2>/dev/null; }; then
+    chown -R 65534:65534 "$WORK" 2>/dev/null && DROP="setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs"
+  fi
+fi
+# compile cache: kept between runs, separate from the ordinary emet cache, owned by whoever runs page scripts
+if [ -n "$DROP" ]; then CACHE="$TMP/emet-safe-cache-65534"; else CACHE="$TMP/emet-safe-cache-$(id -u)"; fi
+mkdir -p "$CACHE" 2>/dev/null && chmod 700 "$CACHE" 2>/dev/null
+if [ -n "$DROP" ]; then chown 65534:65534 "$CACHE" 2>/dev/null; fi
+PERM="--permission $READ --allow-fs-read=$CACHE --allow-fs-write=$WORK --allow-fs-write=$CACHE"
+[ -n "$EMET_SAFE_DEBUG" ] && echo "[emet-safe] restricted stage: ${DROP:+as nobody, }$PERM" >&2
+
+run_restricted() {
+  # shellcheck disable=SC2086
+  $DROP env -i PATH="$PATH" HOME="$WORK" TMPDIR="$WORK" LANG="${LANG:-C.UTF-8}" \
+    ${HTTPS_PROXY:+HTTPS_PROXY="$HTTPS_PROXY"} ${HTTP_PROXY:+HTTP_PROXY="$HTTP_PROXY"} ${NO_PROXY:+NO_PROXY="$NO_PROXY"} \
+    ${https_proxy:+https_proxy="$https_proxy"} ${http_proxy:+http_proxy="$http_proxy"} ${no_proxy:+no_proxy="$no_proxy"} \
+    ${EXTRA_CA:+NODE_EXTRA_CA_CERTS="$EXTRA_CA"} \
+    EMET_COMPILE_CACHE="$CACHE" EMET_NO_REEXEC=1 EMET_RESTRICTED=1 \
+    "$NODE" --experimental-vm-modules --no-warnings $PERM "$DIR/bin/emet" "$@"
+}
+
+if [ "$cmd" != "run" ] || [ "$engine" = "light" ]; then
+  # open / serve / run --engine light: one restricted process, light engine only
+  if [ -n "$engine" ]; then run_restricted "$@"; else run_restricted "$@" --engine light; fi
+  code=$?
+  if [ -n "$out" ] && [ "$code" -le 1 ]; then :; fi
+  exit $code
+fi
+
+# run (auto): stage 1 = restricted light engine; stage 2 (only when needed) = Chromium, driven by ordinary emet
+if [ -n "$out" ]; then
+  # --out is written by this launcher, so the restricted process needs no write access outside its work folder
+  set -- "$@" --out "$WORK/result.json"
+fi
+run_restricted "$@" --engine auto --defer-chromium --handoff "$WORK/light.json" > "$WORK/stdout.json"
+code=$?
+if [ "$code" = "75" ] && [ -s "$WORK/light.json" ]; then
+  if [ -n "$out" ]; then "$DIR/bin/emet" "$@" --light-result "$WORK/light.json" --out "$(abs "$out")"; else "$DIR/bin/emet" "$@" --light-result "$WORK/light.json"; fi
+  exit $?
+fi
+cat "$WORK/stdout.json"
+if [ -n "$out" ] && [ -s "$WORK/result.json" ]; then cp "$WORK/result.json" "$(abs "$out")"; fi
+exit $code

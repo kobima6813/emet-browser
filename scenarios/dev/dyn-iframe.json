@@ -1,0 +1,25 @@
+{
+  "name": "dyn-iframe",
+  "url": "{{BASE}}/dyn/iframe",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Run check"
+      }
+    }
+  ],
+  "extract": {
+    "text": {
+      "page_text": true
+    }
+  },
+  "expect": {
+    "text": {
+      "contains": "0 incidents"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

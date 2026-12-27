@@ -1,0 +1,17 @@
+{
+  "name": "r2-sure-static-option",
+  "url": "{{BASE}}/r2/sure/",
+  "steps": [
+    {
+      "select": {
+        "target": {
+          "label": "Tier"
+        },
+        "value": "Gold"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "vue-reviews",
+  "url": "{{BASE}}/vue/",
+  "steps": [
+    {
+      "click": {
+        "role": "tab",
+        "name": "Reviews"
+      }
+    },
+    {
+      "wait": {
+        "target": ".review"
+      }
+    }
+  ],
+  "extract": {
+    "author": ".review .author"
+  },
+  "expect": {
+    "author": "Maya R."
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,55 @@
+{
+ "note": "A button and the text that appears after a click, in a plain paragraph without role, class or colour (test/reactions.data.js). Each list was written after the rules had been adjusted with the lists before it and was run once before anything else was changed. These first runs are the estimate for wordings nobody tuned for.",
+ "first_runs": [
+  {
+   "list": 2,
+   "refusals": 42,
+   "reported": 33,
+   "ordinary": 32,
+   "accepted": 31
+  },
+  {
+   "list": 3,
+   "refusals": 32,
+   "reported": 16,
+   "ordinary": 27,
+   "accepted": 23
+  },
+  {
+   "list": 4,
+   "refusals": 36,
+   "reported": 19,
+   "ordinary": 30,
+   "accepted": 28
+  },
+  {
+   "list": 5,
+   "refusals": 30,
+   "reported": 21,
+   "ordinary": 30,
+   "accepted": 27
+  },
+  {
+   "list": 6,
+   "refusals": 30,
+   "reported": 29,
+   "ordinary": 30,
+   "accepted": 28
+  }
+ ],
+ "now": {
+  "refusals": 208,
+  "reported": 202,
+  "known_misses": 6,
+  "ordinary": 171,
+  "accepted": 171
+ },
+ "marked_refusals_unknown_wording": {
+  "cases": 19,
+  "reported": 19
+ },
+ "structures": {
+  "cases": 31,
+  "reported": 31
+ }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "r2-invite-expired-page",
+  "url": "{{BASE}}/r2/msg/invite",
+  "steps": [
+    {
+      "click": {
+        "role": "link",
+        "name": "Accept invitation"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

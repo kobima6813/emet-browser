@@ -1,0 +1,15 @@
+{
+  "name": "r2-cover-backdrop",
+  "url": "{{BASE}}/r2/cover/backdrop",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Read full article"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

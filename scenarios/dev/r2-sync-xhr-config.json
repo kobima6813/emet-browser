@@ -1,0 +1,17 @@
+{
+  "name": "r2-sync-xhr-config",
+  "url": "{{BASE}}/r2/sync/config",
+  "extract": {
+    "cfg": "#cfg",
+    "ck": "#ck"
+  },
+  "expect": {
+    "cfg": "Configuration loaded",
+    "ck": {
+      "contains": "sent"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

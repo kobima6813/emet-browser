@@ -1,0 +1,15 @@
+{
+  "name": "r2-seat-unavailable",
+  "url": "{{BASE}}/r2/msg/seat",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Reserve seat 12A"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

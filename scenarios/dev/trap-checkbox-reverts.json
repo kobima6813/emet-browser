@@ -1,0 +1,14 @@
+{
+  "name": "trap-checkbox-reverts",
+  "url": "{{BASE}}/trap/checkbox-reverts",
+  "steps": [
+    {
+      "check": {
+        "label": "Enable single sign-on (Business plan only)"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

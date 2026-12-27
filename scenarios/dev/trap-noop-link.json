@@ -1,0 +1,15 @@
+{
+  "name": "trap-noop-link",
+  "url": "{{BASE}}/trap/noop-link",
+  "steps": [
+    {
+      "click": {
+        "role": "link",
+        "name": "View payment details"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "react-dead-export",
+  "url": "{{BASE}}/react/",
+  "steps": [
+    {
+      "wait": {
+        "text": "Team tasks"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Export CSV"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "trap-select-missing",
+  "url": "{{BASE}}/trap/select",
+  "steps": [
+    {
+      "select": {
+        "target": {
+          "label": "Tier"
+        },
+        "value": "Platinum"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

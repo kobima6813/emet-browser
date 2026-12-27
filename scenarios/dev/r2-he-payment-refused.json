@@ -1,0 +1,15 @@
+{
+  "name": "r2-he-payment-refused",
+  "url": "{{BASE}}/r2/msg/he-pay",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "שלם עכשיו"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

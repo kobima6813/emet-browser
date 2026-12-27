@@ -1,0 +1,15 @@
+{
+  "name": "r2-cover-veil",
+  "url": "{{BASE}}/r2/cover/veil",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Download invoice"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

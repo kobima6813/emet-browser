@@ -1,0 +1,24 @@
+{
+  "name": "dyn-storage",
+  "url": "{{BASE}}/dyn/storage",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Use dark theme"
+      }
+    },
+    {
+      "reload": true
+    }
+  ],
+  "extract": {
+    "theme": "#theme"
+  },
+  "expect": {
+    "theme": "Theme: dark"
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

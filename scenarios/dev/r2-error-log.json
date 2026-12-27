@@ -1,0 +1,24 @@
+{
+  "name": "r2-error-log",
+  "url": "{{BASE}}/r2/msg/log",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Show error log"
+      }
+    }
+  ],
+  "extract": {
+    "rows": {
+      "css": "#errors tbody tr",
+      "count": true
+    }
+  },
+  "expect": {
+    "rows": 4
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "r2-cover-shield",
+  "url": "{{BASE}}/r2/cover/shield",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Confirm booking"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

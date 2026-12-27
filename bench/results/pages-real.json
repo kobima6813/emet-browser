@@ -1,0 +1,449 @@
+{
+ "set": "real",
+ "generated": "2026-12-27T06:41:34.225Z",
+ "tokenizer": "o200k_base (gpt-tokenizer)",
+ "pages": [
+  {
+   "name": "pypi-requests",
+   "url": "https://pypi.org/project/requests/",
+   "must": 6,
+   "reps": {
+    "chrome_html": {
+     "bytes": 336394,
+     "tokens": 94998,
+     "tokens_est": 96453,
+     "ms": 1595,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_aria": {
+     "bytes": 16812,
+     "tokens": 4801,
+     "tokens_est": 4321,
+     "ms": 1595,
+     "recall": 0.833,
+     "missing": [
+      "Requests is a simple, yet elegant, HTTP library"
+     ],
+     "hidden_leaked": []
+    },
+    "chrome_innertext": {
+     "bytes": 4348,
+     "tokens": 1048,
+     "tokens_est": 1057,
+     "ms": 1595,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "emet_light_map": {
+     "bytes": 7406,
+     "tokens": 2066,
+     "tokens_est": 2055,
+     "ms": 2997,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "suspect",
+     "issues": [
+      "script_errors",
+      "script_load_failed"
+     ],
+     "success": true
+    },
+    "emet_chromium_map": {
+     "bytes": 7703,
+     "tokens": 2168,
+     "tokens_est": 2147,
+     "ms": 1354,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "ok",
+     "issues": [],
+     "success": true
+    }
+   }
+  },
+  {
+   "name": "pypi-numpy",
+   "url": "https://pypi.org/project/numpy/",
+   "must": 4,
+   "reps": {
+    "chrome_html": {
+     "bytes": 1439031,
+     "tokens": 413346,
+     "tokens_est": 420007,
+     "ms": 1525,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_aria": {
+     "bytes": 17758,
+     "tokens": 4895,
+     "tokens_est": 4496,
+     "ms": 1525,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_innertext": {
+     "bytes": 4900,
+     "tokens": 1111,
+     "tokens_est": 1141,
+     "ms": 1525,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "emet_light_map": {
+     "bytes": 8777,
+     "tokens": 2380,
+     "tokens_est": 2388,
+     "ms": 9536,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "suspect",
+     "issues": [
+      "script_load_failed"
+     ],
+     "success": true
+    },
+    "emet_chromium_map": {
+     "bytes": 8777,
+     "tokens": 2380,
+     "tokens_est": 2388,
+     "ms": 2087,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "ok",
+     "issues": [],
+     "success": true
+    }
+   }
+  },
+  {
+   "name": "pypi-django-history",
+   "url": "https://pypi.org/project/Django/#history",
+   "must": 3,
+   "reps": {
+    "chrome_html": {
+     "bytes": 715702,
+     "tokens": 200016,
+     "tokens_est": 203448,
+     "ms": 1189,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_aria": {
+     "bytes": 144071,
+     "tokens": 51915,
+     "tokens_est": 46458,
+     "ms": 1189,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_innertext": {
+     "bytes": 27218,
+     "tokens": 10468,
+     "tokens_est": 9298,
+     "ms": 1189,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "emet_light_map": {
+     "bytes": 41965,
+     "tokens": 17992,
+     "tokens_est": 16825,
+     "ms": 3363,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "suspect",
+     "issues": [
+      "script_errors",
+      "script_load_failed"
+     ],
+     "success": true
+    },
+    "emet_chromium_map": {
+     "bytes": 41965,
+     "tokens": 17992,
+     "tokens_est": 16825,
+     "ms": 1604,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "ok",
+     "issues": [],
+     "success": true
+    }
+   }
+  },
+  {
+   "name": "pypi-home",
+   "url": "https://pypi.org/",
+   "must": 4,
+   "reps": {
+    "chrome_html": {
+     "bytes": 25552,
+     "tokens": 7711,
+     "tokens_est": 7675,
+     "ms": 1246,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_aria": {
+     "bytes": 6476,
+     "tokens": 1830,
+     "tokens_est": 1676,
+     "ms": 1246,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_innertext": {
+     "bytes": 1709,
+     "tokens": 382,
+     "tokens_est": 380,
+     "ms": 1246,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "emet_light_map": {
+     "bytes": 3616,
+     "tokens": 994,
+     "tokens_est": 988,
+     "ms": 539,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "suspect",
+     "issues": [
+      "script_errors",
+      "script_load_failed"
+     ],
+     "success": true
+    },
+    "emet_chromium_map": {
+     "bytes": 3616,
+     "tokens": 994,
+     "tokens_est": 988,
+     "ms": 935,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "ok",
+     "issues": [],
+     "success": true
+    }
+   }
+  },
+  {
+   "name": "pypi-stats",
+   "url": "https://pypi.org/stats/",
+   "must": 3,
+   "reps": {
+    "chrome_html": {
+     "bytes": 34941,
+     "tokens": 11168,
+     "tokens_est": 10897,
+     "ms": 1013,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_aria": {
+     "bytes": 16638,
+     "tokens": 5244,
+     "tokens_est": 4589,
+     "ms": 1013,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_innertext": {
+     "bytes": 4002,
+     "tokens": 1404,
+     "tokens_est": 1221,
+     "ms": 1013,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "emet_light_map": {
+     "bytes": 6633,
+     "tokens": 2267,
+     "tokens_est": 2121,
+     "ms": 666,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "suspect",
+     "issues": [
+      "script_errors",
+      "script_load_failed"
+     ],
+     "success": true
+    },
+    "emet_chromium_map": {
+     "bytes": 6633,
+     "tokens": 2267,
+     "tokens_est": 2121,
+     "ms": 996,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "ok",
+     "issues": [],
+     "success": true
+    }
+   }
+  },
+  {
+   "name": "pypi-pip",
+   "url": "https://pypi.org/project/pip/",
+   "must": 3,
+   "reps": {
+    "chrome_html": {
+     "bytes": 338903,
+     "tokens": 96938,
+     "tokens_est": 98086,
+     "ms": 1877,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_aria": {
+     "bytes": 13959,
+     "tokens": 4050,
+     "tokens_est": 3670,
+     "ms": 1877,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_innertext": {
+     "bytes": 4639,
+     "tokens": 1225,
+     "tokens_est": 1208,
+     "ms": 1877,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "emet_light_map": {
+     "bytes": 7276,
+     "tokens": 2078,
+     "tokens_est": 2031,
+     "ms": 1716,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "suspect",
+     "issues": [
+      "script_errors",
+      "script_load_failed"
+     ],
+     "success": true
+    },
+    "emet_chromium_map": {
+     "bytes": 7548,
+     "tokens": 2180,
+     "tokens_est": 2121,
+     "ms": 1516,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "ok",
+     "issues": [],
+     "success": true
+    }
+   }
+  },
+  {
+   "name": "pypi-flask-files",
+   "url": "https://pypi.org/project/Flask/#files",
+   "must": 3,
+   "reps": {
+    "chrome_html": {
+     "bytes": 183968,
+     "tokens": 51842,
+     "tokens_est": 52465,
+     "ms": 1609,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_aria": {
+     "bytes": 8989,
+     "tokens": 2647,
+     "tokens_est": 2437,
+     "ms": 1609,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "chrome_innertext": {
+     "bytes": 1977,
+     "tokens": 511,
+     "tokens_est": 497,
+     "ms": 1609,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": []
+    },
+    "emet_light_map": {
+     "bytes": 4358,
+     "tokens": 1261,
+     "tokens_est": 1252,
+     "ms": 1289,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "suspect",
+     "issues": [
+      "script_errors",
+      "script_load_failed"
+     ],
+     "success": true
+    },
+    "emet_chromium_map": {
+     "bytes": 4358,
+     "tokens": 1261,
+     "tokens_est": 1252,
+     "ms": 1398,
+     "recall": 1,
+     "missing": [],
+     "hidden_leaked": [],
+     "state": "ok",
+     "fidelity": "ok",
+     "issues": [],
+     "success": true
+    }
+   }
+  }
+ ]
+}

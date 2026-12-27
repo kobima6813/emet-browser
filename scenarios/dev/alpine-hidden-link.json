@@ -1,0 +1,21 @@
+{
+  "name": "alpine-hidden-link",
+  "url": "{{BASE}}/alpine/",
+  "steps": [
+    {
+      "click": {
+        "role": "link",
+        "name": "Billing"
+      }
+    }
+  ],
+  "extract": {
+    "plan": {
+      "css": "#plan",
+      "optional": true
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

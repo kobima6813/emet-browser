@@ -1,0 +1,75 @@
+{
+  "name": "shop-checkout",
+  "url": "{{BASE}}/shop/p/14",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Add to cart"
+      }
+    },
+    {
+      "click": {
+        "role": "link",
+        "name": "Proceed to checkout"
+      }
+    },
+    {
+      "fill": {
+        "target": {
+          "label": "Full name"
+        },
+        "value": "Dana Levi"
+      }
+    },
+    {
+      "fill": {
+        "target": {
+          "label": "E-mail"
+        },
+        "value": "dana@example.test"
+      }
+    },
+    {
+      "fill": {
+        "target": {
+          "label": "ZIP code"
+        },
+        "value": "61000"
+      }
+    },
+    {
+      "select": {
+        "target": {
+          "label": "Shipping"
+        },
+        "value": "Express (next day) — $12.00"
+      }
+    },
+    {
+      "check": {
+        "label": "I accept the terms of sale"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Place order"
+      }
+    }
+  ],
+  "extract": {
+    "order": "#order-id",
+    "total": "#order-total"
+  },
+  "expect": {
+    "order": {
+      "matches": "^FX-\\d+$"
+    },
+    "total": "$36.00",
+    "text": "Order confirmed"
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

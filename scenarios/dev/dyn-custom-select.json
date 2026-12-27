@@ -1,0 +1,23 @@
+{
+  "name": "dyn-custom-select",
+  "url": "{{BASE}}/dyn/custom-select",
+  "steps": [
+    {
+      "click": "#trigger"
+    },
+    {
+      "click": {
+        "text": "Team — $49"
+      }
+    }
+  ],
+  "extract": {
+    "summary": "#summary"
+  },
+  "expect": {
+    "summary": "Selected plan: Team ($49 per month)"
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

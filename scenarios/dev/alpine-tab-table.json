@@ -1,0 +1,21 @@
+{
+  "name": "alpine-tab-table",
+  "url": "{{BASE}}/alpine/",
+  "steps": [
+    {
+      "click": {
+        "role": "tab",
+        "name": "Invoices"
+      }
+    }
+  ],
+  "extract": {
+    "inv": "table tbody tr td"
+  },
+  "expect": {
+    "inv": "INV-0091"
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

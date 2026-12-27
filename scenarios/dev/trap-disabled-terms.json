@@ -1,0 +1,15 @@
+{
+  "name": "trap-disabled-terms",
+  "url": "{{BASE}}/trap/terms",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Start trial"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

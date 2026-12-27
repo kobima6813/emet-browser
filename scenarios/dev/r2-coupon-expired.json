@@ -1,0 +1,15 @@
+{
+  "name": "r2-coupon-expired",
+  "url": "{{BASE}}/r2/msg/coupon",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Apply coupon"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "vue-newsletter",
+  "url": "{{BASE}}/vue/",
+  "steps": [
+    {
+      "fill": {
+        "target": {
+          "label": "E-mail"
+        },
+        "value": "dana@example.test"
+      }
+    },
+    {
+      "check": {
+        "label": "I agree to receive product e-mails"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Subscribe"
+      }
+    }
+  ],
+  "extract": {
+    "msg": "p.ok"
+  },
+  "expect": {
+    "msg": {
+      "contains": "Thanks"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

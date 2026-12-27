@@ -1,0 +1,17 @@
+{
+  "name": "wc-closed-shadow-price",
+  "url": "{{BASE}}/wc/",
+  "extract": {
+    "text": {
+      "page_text": true
+    }
+  },
+  "expect": {
+    "text": {
+      "contains": "$129"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

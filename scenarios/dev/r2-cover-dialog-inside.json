@@ -1,0 +1,21 @@
+{
+  "name": "r2-cover-dialog-inside",
+  "url": "{{BASE}}/r2/cover/dialog-inside",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "I agree"
+      }
+    }
+  ],
+  "extract": {
+    "out": "#out"
+  },
+  "expect": {
+    "out": "Terms accepted"
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

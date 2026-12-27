@@ -1,0 +1,22 @@
+{
+  "name": "dyn-delayed",
+  "url": "{{BASE}}/dyn/delayed",
+  "steps": [
+    {
+      "wait": {
+        "text": "arrived"
+      }
+    }
+  ],
+  "extract": {
+    "eta": "#eta"
+  },
+  "expect": {
+    "eta": {
+      "contains": "3 April 2026"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

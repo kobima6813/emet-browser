@@ -1,0 +1,15 @@
+{
+  "name": "r2-cover-menu",
+  "url": "{{BASE}}/r2/cover/menu",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Save settings"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

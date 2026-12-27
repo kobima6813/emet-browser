@@ -1,0 +1,23 @@
+{
+  "name": "r2-help-declined-article",
+  "url": "{{BASE}}/r2/msg/help",
+  "steps": [
+    {
+      "click": {
+        "role": "link",
+        "name": "Payment declined?"
+      }
+    }
+  ],
+  "extract": {
+    "h": "h1"
+  },
+  "expect": {
+    "h": {
+      "contains": "Why was my payment declined"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

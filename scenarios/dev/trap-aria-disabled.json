@@ -1,0 +1,15 @@
+{
+  "name": "trap-aria-disabled",
+  "url": "{{BASE}}/trap/aria-disabled",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Upgrade to Business"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

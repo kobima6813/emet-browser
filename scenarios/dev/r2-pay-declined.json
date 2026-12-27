@@ -1,0 +1,15 @@
+{
+  "name": "r2-pay-declined",
+  "url": "{{BASE}}/r2/msg/pay",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Pay $49.00"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

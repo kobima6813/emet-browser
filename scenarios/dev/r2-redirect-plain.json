@@ -1,0 +1,15 @@
+{
+  "name": "r2-redirect-plain",
+  "url": "{{BASE}}/r2/auth/old-pricing",
+  "extract": {
+    "team": "#team"
+  },
+  "expect": {
+    "team": {
+      "contains": "$49"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "htmx-greet-empty",
+  "url": "{{BASE}}/htmx/",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Greet"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

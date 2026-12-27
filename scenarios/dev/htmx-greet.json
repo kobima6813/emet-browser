@@ -1,0 +1,29 @@
+{
+  "name": "htmx-greet",
+  "url": "{{BASE}}/htmx/",
+  "steps": [
+    {
+      "fill": {
+        "target": {
+          "label": "Your name"
+        },
+        "value": "Dana"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Greet"
+      }
+    }
+  ],
+  "extract": {
+    "g": "#greeting"
+  },
+  "expect": {
+    "g": "Hello, Dana!"
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

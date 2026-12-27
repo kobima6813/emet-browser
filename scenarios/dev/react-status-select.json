@@ -1,0 +1,28 @@
+{
+  "name": "react-status-select",
+  "url": "{{BASE}}/react/",
+  "steps": [
+    {
+      "wait": {
+        "text": "Team tasks"
+      }
+    },
+    {
+      "select": {
+        "target": {
+          "label": "Status"
+        },
+        "value": "Done"
+      }
+    }
+  ],
+  "extract": {
+    "summary": "#count"
+  },
+  "expect": {
+    "summary": "2 of 6 tasks"
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

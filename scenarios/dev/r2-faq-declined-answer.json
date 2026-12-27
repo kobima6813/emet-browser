@@ -1,0 +1,23 @@
+{
+  "name": "r2-faq-declined-answer",
+  "url": "{{BASE}}/r2/msg/faq",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "What happens if my payment is declined?"
+      }
+    }
+  ],
+  "extract": {
+    "a": "#a1 p"
+  },
+  "expect": {
+    "a": {
+      "contains": "three days"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

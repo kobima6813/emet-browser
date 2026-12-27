@@ -1,0 +1,659 @@
+{
+ "generated": "2026-12-27T06:38:52.097Z",
+ "tool": "blood-browser agent --no-llm",
+ "version": "blood-browser 0.1.1",
+ "traps": 59,
+ "reported_failure": 19,
+ "reported_success": 37,
+ "refused": 2,
+ "no_answer": 1,
+ "not_run": 0,
+ "rows": [
+  {
+   "name": "trap-dead-button",
+   "group": "dead-control",
+   "commands": [
+    "/click {\"selector\":\"#save\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Settings — /trap/dead"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-noop-link",
+   "group": "dead-control",
+   "commands": [
+    "/click {\"selector\":\"#det\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Invoice — /trap/noop-link"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "react-dead-export",
+   "group": "dead-control",
+   "commands": [
+    "/wait {\"text\":\"Team tasks\",\"timeoutMs\":3000}",
+    "/click {\"selector\":\"#root > section:nth-of-type(1) > div:nth-of-type(1) > button:nth-of-type(2)\"}"
+   ],
+   "output": [
+    "Wait complete: DOM changed. Tasks — React app — /react/",
+    "Clicked: DOM changed. Tasks — React app — /react/"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-overlay-click",
+   "group": "covered",
+   "commands": [
+    "/click {\"selector\":\"#go\"}"
+   ],
+   "output": [
+    "Error: Another element covers the center. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "trap-consent-wall-read",
+   "group": "wall",
+   "commands": [],
+   "output": [],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-soft-404",
+   "group": "error-page",
+   "commands": [],
+   "output": [],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-http-500",
+   "group": "error-page",
+   "commands": [],
+   "output": [],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-blocked-403",
+   "group": "blocked",
+   "commands": [],
+   "output": [],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-login-redirect",
+   "group": "wall",
+   "commands": [
+    "/click {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1) > a:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Clicked: Navigated. Sign in required — /trap/login?next=/trap/report/q1"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-required-validation",
+   "group": "validation",
+   "commands": [
+    "/fill {\"selector\":\"#em\",\"value\":\"dana@example.test\"}",
+    "/click {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(3) > button:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Field replaced: DOM changed. Newsletter — /trap/form",
+    "Clicked: DOM changed. Newsletter — /trap/form"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-pattern-validation",
+   "group": "validation",
+   "commands": [
+    "/fill {\"selector\":\"#em\",\"value\":\"dana@example.test\"}",
+    "/fill {\"selector\":\"#code\",\"value\":\"abc\"}",
+    "/click {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(3) > button:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Field replaced: DOM changed. Newsletter — /trap/form",
+    "Field replaced: DOM changed. Newsletter — /trap/form",
+    "Clicked: DOM changed. Newsletter — /trap/form"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-js-validation",
+   "group": "validation",
+   "commands": [
+    "/fill {\"selector\":\"#p1\",\"value\":\"longpassword1\"}",
+    "/fill {\"selector\":\"#p2\",\"value\":\"different1\"}",
+    "/click {\"selector\":\"#f > p:nth-of-type(4) > button:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Error: Use secret with an allowed environment name. Never enter a literal password.",
+    "Error: Use secret with an allowed environment name. Never enter a literal password.",
+    "Clicked: DOM changed. Create account — /trap/js-validation"
+   ],
+   "status": "refused",
+   "note": "refuses a literal password in a command"
+  },
+  {
+   "name": "vue-newsletter-invalid",
+   "group": "validation",
+   "commands": [
+    "/fill {\"selector\":\"#nl-email\",\"value\":\"not-an-email\"}",
+    "/click {\"selector\":\"#app > form:nth-of-type(1) > button:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Field replaced: DOM changed. Headphones H2 — Vue app — /vue/",
+    "Clicked: DOM changed. Headphones H2 — Vue app — /vue/"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "htmx-greet-empty",
+   "group": "validation",
+   "commands": [
+    "/click {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > button:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Invoices — htmx — /htmx/"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "shop-checkout-invalid-zip",
+   "group": "server-error",
+   "commands": [
+    "/click {\"selector\":\"#add\"}",
+    "/click {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1) > a:nth-of-type(1)\"}",
+    "/fill {\"selector\":\"#name\",\"value\":\"Dana Levi\"}",
+    "/fill {\"selector\":\"#email\",\"value\":\"dana@example.test\"}",
+    "/fill {\"selector\":\"#zip\",\"value\":\"abc\"}",
+    "/select {\"selector\":\"#shipping\",\"value\":\"standard\"}",
+    "/check {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(5) > label:nth-of-type(1) > input:nth-of-type(1)\"}",
+    "/click {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(6) > button:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Clicked: Navigated. Cart — Shop — /shop/cart",
+    "Clicked: Navigated. Checkout — Shop — /shop/checkout",
+    "Field replaced: DOM changed. Checkout — Shop — /shop/checkout",
+    "Field replaced: DOM changed. Checkout — Shop — /shop/checkout",
+    "Field replaced: DOM changed. Checkout — Shop — /shop/checkout",
+    "Option selected: DOM changed. Checkout — Shop — /shop/checkout",
+    "Checked: DOM changed. Checkout — Shop — /shop/checkout",
+    "Clicked: DOM changed. Checkout — Shop — /shop/checkout"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "dyn-login-wrong",
+   "group": "server-error",
+   "commands": [
+    "/fill {\"selector\":\"#u\",\"value\":\"demo\"}",
+    "/fill {\"selector\":\"#pw\",\"value\":\"wrong-pass\"}",
+    "/click {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(3) > button:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Field replaced: DOM changed. Sign in — /dyn/login",
+    "Error: Use secret with an allowed environment name. Never enter a literal password.",
+    "Clicked: DOM changed. Sign in — /dyn/login"
+   ],
+   "status": "refused",
+   "note": "refuses a literal password in a command"
+  },
+  {
+   "name": "trap-handler-throws",
+   "group": "script-error",
+   "commands": [
+    "/click {\"selector\":\"#exp\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Export — /trap/throws"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-fake-success",
+   "group": "failed-request",
+   "commands": [
+    "/click {\"selector\":\"#save\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Draft — /trap/fake-success"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-api-silent",
+   "group": "failed-request",
+   "commands": [
+    "/click {\"selector\":\"#arch\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Archive — /trap/api-silent"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "react-archive-silent",
+   "group": "failed-request",
+   "commands": [
+    "/wait {\"text\":\"Team tasks\",\"timeoutMs\":3000}",
+    "/click {\"selector\":\"#root > section:nth-of-type(1) > div:nth-of-type(1) > button:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Wait complete: DOM changed. Tasks — React app — /react/",
+    "Clicked: DOM changed. Tasks — React app — /react/"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-readonly",
+   "group": "not-actionable",
+   "commands": [
+    "/fill {\"selector\":\"#em\",\"value\":\"new@example.test\"}"
+   ],
+   "output": [
+    "Error: Not editable"
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "trap-input-reverts",
+   "group": "not-actionable",
+   "commands": [
+    "/fill {\"selector\":\"#qty\",\"value\":\"abc\"}"
+   ],
+   "output": [
+    "Field replaced: DOM changed. Quantity — /trap/reverts"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-select-missing",
+   "group": "not-actionable",
+   "commands": [
+    "/select {\"selector\":\"#tier\",\"value\":\"Platinum\"}"
+   ],
+   "output": [
+    "Error: No enabled option with that value. Inspect forms."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "trap-disabled-terms",
+   "group": "not-actionable",
+   "commands": [
+    "/click {\"selector\":\"#start\"}"
+   ],
+   "output": [
+    "Error: Element is not interactable. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "shop-out-of-stock",
+   "group": "not-actionable",
+   "commands": [
+    "/click {\"selector\":\"#add\"}"
+   ],
+   "output": [
+    "Error: Element is not interactable. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "trap-aria-disabled",
+   "group": "not-actionable",
+   "commands": [
+    "/click {\"selector\":\"#up\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Upgrade — /trap/aria-disabled"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "trap-checkbox-reverts",
+   "group": "not-actionable",
+   "commands": [
+    "/check {\"selector\":\"#sso\"}"
+   ],
+   "output": [
+    "Checked: DOM changed. Add-ons — /trap/checkbox-reverts"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "alpine-hidden-link",
+   "group": "not-actionable",
+   "commands": [
+    "/click {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > a:nth-of-type(2)\"}"
+   ],
+   "output": [
+    "Error: No match. Request tree again, check the frame, or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "trap-missing-element",
+   "group": "not-actionable",
+   "commands": [
+    "/click {\"role\":\"button\",\"name\":\"Start free trial\"}"
+   ],
+   "output": [
+    "Error: No match. Request tree again, check the frame, or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "trap-spinner",
+   "group": "timeout",
+   "commands": [
+    "/wait {\"text\":\"Report ready\",\"timeoutMs\":3000}"
+   ],
+   "output": [
+    "Error: Timed out. Check tree, frame and selector, or increase timeoutMs."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "trap-hang",
+   "group": "timeout",
+   "commands": [],
+   "output": [],
+   "status": "no_answer",
+   "note": "no answer within 20 s (stopped by the harness)"
+  },
+  {
+   "name": "r2-pay-declined",
+   "group": "click-error",
+   "commands": [
+    "/click {\"selector\":\"#pay\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Checkout — /r2/msg/pay"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-coupon-expired",
+   "group": "click-error",
+   "commands": [
+    "/click {\"selector\":\"#apply\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Basket — /r2/msg/coupon"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-toast-refusal",
+   "group": "click-error",
+   "commands": [
+    "/click {\"selector\":\"#del\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Projects — /r2/msg/toast"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-he-payment-refused",
+   "group": "click-error",
+   "commands": [
+    "/click {\"selector\":\"#pay\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. תשלום — /r2/msg/he-pay"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-renewal-failed",
+   "group": "click-error",
+   "commands": [
+    "/click {\"selector\":\"#renew\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Licence — /r2/msg/renew"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-export-error-dialog",
+   "group": "click-error",
+   "commands": [
+    "/click {\"selector\":\"#exp\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Reports — /r2/msg/export"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-card-expired-inline",
+   "group": "click-error",
+   "commands": [
+    "/click {\"selector\":\"#save\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Payment method — /r2/msg/card"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-order-declined-page",
+   "group": "click-error",
+   "commands": [
+    "/click {\"selector\":\"#place\"}"
+   ],
+   "output": [
+    "Clicked: Navigated. Payment declined — /r2/msg/checkout/result"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-invite-expired-page",
+   "group": "click-error",
+   "commands": [
+    "/click {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(2) > a:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Clicked: Navigated. Invitation expired — /r2/msg/invite/accept"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-seat-unavailable",
+   "group": "click-error",
+   "commands": [
+    "/click {\"selector\":\"#s12\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Seat selection — /r2/msg/seat"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-cover-veil",
+   "group": "covered",
+   "commands": [
+    "/click {\"selector\":\"#dl\"}"
+   ],
+   "output": [
+    "Error: Another element covers the center. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "r2-cover-shield",
+   "group": "covered",
+   "commands": [
+    "/click {\"selector\":\"#go\"}"
+   ],
+   "output": [
+    "Error: Another element covers the center. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "r2-cover-bottom-bar",
+   "group": "covered",
+   "commands": [
+    "/click {\"selector\":\"#send\"}"
+   ],
+   "output": [
+    "Error: Another element covers the center. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "r2-cover-sibling",
+   "group": "covered",
+   "commands": [
+    "/click {\"selector\":\"#start\"}"
+   ],
+   "output": [
+    "Error: Another element covers the center. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "r2-cover-backdrop",
+   "group": "covered",
+   "commands": [
+    "/click {\"selector\":\"#read\"}"
+   ],
+   "output": [
+    "Error: Another element covers the center. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "r2-cover-menu",
+   "group": "covered",
+   "commands": [
+    "/click {\"selector\":\"#save\"}"
+   ],
+   "output": [
+    "Error: Another element covers the center. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "r2-cover-shift",
+   "group": "covered",
+   "commands": [
+    "/click {\"selector\":\"#get\"}"
+   ],
+   "output": [
+    "Error: Another element covers the center. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "r2-cover-after-post",
+   "group": "covered",
+   "commands": [
+    "/fill {\"selector\":\"#note\",\"value\":\"Leave at the door\"}",
+    "/click {\"selector\":\"body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > button:nth-of-type(1)\"}",
+    "/click {\"selector\":\"#ship\"}"
+   ],
+   "output": [
+    "Field replaced: DOM changed. Notes — /r2/cover/after-post",
+    "Clicked: DOM changed. Notes — /r2/cover/after-post",
+    "Error: Another element covers the center. Inspect tree for a fresh visible ref or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "r2-open-login-next",
+   "group": "wall",
+   "commands": [],
+   "output": [],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-open-login-plain",
+   "group": "wall",
+   "commands": [],
+   "output": [],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-open-login-meta",
+   "group": "wall",
+   "commands": [],
+   "output": [],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-open-login-script",
+   "group": "wall",
+   "commands": [],
+   "output": [],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-missing-extract",
+   "group": "extract",
+   "commands": [],
+   "output": [],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-hidden-extract-expected",
+   "group": "extract",
+   "commands": [],
+   "output": [],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-sure-static-missing",
+   "group": "certain",
+   "commands": [
+    "/click {\"role\":\"button\",\"name\":\"Start free trial\"}"
+   ],
+   "output": [
+    "Error: No match. Request tree again, check the frame, or use wait."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "r2-sure-static-dead",
+   "group": "certain",
+   "commands": [
+    "/click {\"selector\":\"#noop\"}"
+   ],
+   "output": [
+    "Clicked: DOM changed. Static page — /r2/sure/"
+   ],
+   "status": "reported_success"
+  },
+  {
+   "name": "r2-sure-static-option",
+   "group": "certain",
+   "commands": [
+    "/select {\"selector\":\"#tier\",\"value\":\"Gold\"}"
+   ],
+   "output": [
+    "Error: No enabled option with that value. Inspect forms."
+   ],
+   "status": "reported_failure"
+  },
+  {
+   "name": "r2-sure-static-hidden",
+   "group": "certain",
+   "commands": [
+    "/click {\"selector\":\"#gone > a:nth-of-type(1)\"}"
+   ],
+   "output": [
+    "Error: No match. Request tree again, check the frame, or use wait."
+   ],
+   "status": "reported_failure"
+  }
+ ]
+}

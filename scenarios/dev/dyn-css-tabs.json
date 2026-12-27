@@ -1,0 +1,22 @@
+{
+  "name": "dyn-css-tabs",
+  "url": "{{BASE}}/dyn/css-tabs",
+  "steps": [
+    {
+      "check": {
+        "label": "Shipping"
+      }
+    }
+  ],
+  "extract": {
+    "panel": ".panel p"
+  },
+  "expect": {
+    "panel": {
+      "contains": "2 business days"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "r2-reviews-tab",
+  "url": "{{BASE}}/r2/msg/reviews",
+  "steps": [
+    {
+      "click": {
+        "role": "tab",
+        "name": "Reviews"
+      }
+    },
+    {
+      "wait": {
+        "target": ".review"
+      }
+    }
+  ],
+  "extract": {
+    "n": {
+      "css": ".review",
+      "count": true
+    }
+  },
+  "expect": {
+    "n": 3
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

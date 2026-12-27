@@ -1,0 +1,32 @@
+{
+  "name": "dyn-worker",
+  "url": "{{BASE}}/dyn/worker",
+  "steps": [
+    {
+      "wait": {
+        "text": "Shortest route"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Show alternative"
+      }
+    }
+  ],
+  "extract": {
+    "best": "#best",
+    "alt": "#altout"
+  },
+  "expect": {
+    "best": {
+      "contains": "151 km"
+    },
+    "alt": {
+      "contains": "163 km"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

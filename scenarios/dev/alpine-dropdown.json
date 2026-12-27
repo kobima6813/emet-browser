@@ -1,0 +1,29 @@
+{
+  "name": "alpine-dropdown",
+  "url": "{{BASE}}/alpine/",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Account"
+      }
+    },
+    {
+      "click": {
+        "role": "link",
+        "name": "Billing"
+      }
+    }
+  ],
+  "extract": {
+    "plan": "#plan"
+  },
+  "expect": {
+    "plan": {
+      "contains": "Team — $49"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+npm-debug.log*
+*.log
+*.tgz
+.DS_Store
+benchmark/results/
+coverage/
+.env
+.env.*
+benchmark/results.json
+launch_kit/

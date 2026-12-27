@@ -1,0 +1,944 @@
+{
+ "description": "Development scenarios for emet. expect_success=false marks traps where the honest result is failure.",
+ "base_placeholder": "{{BASE}}",
+ "scenarios": [
+  {
+   "name": "docs-pricing-team",
+   "file": "docs-pricing-team.json",
+   "group": "static",
+   "expect_success": true,
+   "note": "follow a link, read one cell of a table"
+  },
+  {
+   "name": "docs-support-hours",
+   "file": "docs-support-hours.json",
+   "group": "static",
+   "expect_success": true,
+   "note": "definition-list lookup"
+  },
+  {
+   "name": "docs-rate-limit",
+   "file": "docs-rate-limit.json",
+   "group": "static",
+   "expect_success": true,
+   "note": "two pages, regex on page text"
+  },
+  {
+   "name": "shop-search-price",
+   "file": "shop-search-price.json",
+   "group": "server-rendered",
+   "expect_success": true,
+   "note": "search form, result link, price"
+  },
+  {
+   "name": "shop-filter-sort",
+   "file": "shop-filter-sort.json",
+   "group": "server-rendered",
+   "expect_success": true,
+   "note": "select + submit + sort link"
+  },
+  {
+   "name": "shop-pagination",
+   "file": "shop-pagination.json",
+   "group": "server-rendered",
+   "expect_success": true,
+   "note": "three pages of results"
+  },
+  {
+   "name": "shop-cart-total",
+   "file": "shop-cart-total.json",
+   "group": "server-rendered",
+   "expect_success": true,
+   "note": "POST forms, cookie session, cart total"
+  },
+  {
+   "name": "shop-checkout",
+   "file": "shop-checkout.json",
+   "group": "server-rendered",
+   "expect_success": true,
+   "note": "full checkout: 5 fields, POST, redirect"
+  },
+  {
+   "name": "react-filter",
+   "file": "react-filter.json",
+   "group": "react",
+   "expect_success": true,
+   "note": "controlled input re-renders a list"
+  },
+  {
+   "name": "react-add-task",
+   "file": "react-add-task.json",
+   "group": "react",
+   "expect_success": true,
+   "note": "form submit → POST JSON → list update"
+  },
+  {
+   "name": "react-route-detail",
+   "file": "react-route-detail.json",
+   "group": "react",
+   "expect_success": true,
+   "note": "client-side route, lazy chunk, fetch"
+  },
+  {
+   "name": "react-status-select",
+   "file": "react-status-select.json",
+   "group": "react",
+   "expect_success": true,
+   "note": "controlled <select>"
+  },
+  {
+   "name": "vue-reviews",
+   "file": "vue-reviews.json",
+   "group": "vue",
+   "expect_success": true,
+   "note": "tab + async data"
+  },
+  {
+   "name": "vue-sort",
+   "file": "vue-sort.json",
+   "group": "vue",
+   "expect_success": true,
+   "note": "sortable table"
+  },
+  {
+   "name": "vue-newsletter",
+   "file": "vue-newsletter.json",
+   "group": "vue",
+   "expect_success": true,
+   "note": "v-model form"
+  },
+  {
+   "name": "svelte-article",
+   "file": "svelte-article.json",
+   "group": "svelte",
+   "expect_success": true,
+   "note": "content rendered only by an ES module (the 'lost words' case)"
+  },
+  {
+   "name": "svelte-toggle",
+   "file": "svelte-toggle.json",
+   "group": "svelte",
+   "expect_success": true,
+   "note": "{#if} block with a transition"
+  },
+  {
+   "name": "svelte-todo",
+   "file": "svelte-todo.json",
+   "group": "svelte",
+   "expect_success": true,
+   "note": "bind:value + list update"
+  },
+  {
+   "name": "alpine-dropdown",
+   "file": "alpine-dropdown.json",
+   "group": "alpine",
+   "expect_success": true,
+   "note": "open a menu, then follow a link inside it"
+  },
+  {
+   "name": "alpine-tab-table",
+   "file": "alpine-tab-table.json",
+   "group": "alpine",
+   "expect_success": true,
+   "note": "x-show tab"
+  },
+  {
+   "name": "htmx-load-more",
+   "file": "htmx-load-more.json",
+   "group": "htmx",
+   "expect_success": true,
+   "note": "HTML-over-the-wire appends"
+  },
+  {
+   "name": "htmx-greet",
+   "file": "htmx-greet.json",
+   "group": "htmx",
+   "expect_success": true,
+   "note": "hx-post form swap"
+  },
+  {
+   "name": "wc-closed-shadow-price",
+   "file": "wc-closed-shadow-price.json",
+   "group": "web-components",
+   "expect_success": true,
+   "note": "price lives in a CLOSED shadow root"
+  },
+  {
+   "name": "wc-shadow-click",
+   "file": "wc-shadow-click.json",
+   "group": "web-components",
+   "expect_success": true,
+   "note": "button inside an open shadow root"
+  },
+  {
+   "name": "dyn-delayed",
+   "file": "dyn-delayed.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "content after a 1.5s timer"
+  },
+  {
+   "name": "dyn-slow-api",
+   "file": "dyn-slow-api.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "content after a 900ms API call"
+  },
+  {
+   "name": "dyn-fetch-table",
+   "file": "dyn-fetch-table.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "fetch-driven table paging"
+  },
+  {
+   "name": "dyn-infinite",
+   "file": "dyn-infinite.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "IntersectionObserver infinite scroll"
+  },
+  {
+   "name": "dyn-autocomplete",
+   "file": "dyn-autocomplete.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "debounced suggestions"
+  },
+  {
+   "name": "dyn-modal",
+   "file": "dyn-modal.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "<dialog> showModal + form method=dialog"
+  },
+  {
+   "name": "dyn-accordion",
+   "file": "dyn-accordion.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "<details>"
+  },
+  {
+   "name": "dyn-custom-select",
+   "file": "dyn-custom-select.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "div-based dropdown"
+  },
+  {
+   "name": "dyn-jquery",
+   "file": "dyn-jquery.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "jQuery animations and :visible (depends on layout)"
+  },
+  {
+   "name": "dyn-iframe",
+   "file": "dyn-iframe.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "button inside a same-origin iframe"
+  },
+  {
+   "name": "dyn-hebrew",
+   "file": "dyn-hebrew.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "Hebrew / RTL form"
+  },
+  {
+   "name": "dyn-css-tabs",
+   "file": "dyn-css-tabs.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "CSS-only tabs (:checked ~ sibling)"
+  },
+  {
+   "name": "dyn-storage",
+   "file": "dyn-storage.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "localStorage survives a reload"
+  },
+  {
+   "name": "dyn-login",
+   "file": "dyn-login.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "login POST, cookie, redirect (fixture test account)"
+  },
+  {
+   "name": "dyn-redirects",
+   "file": "dyn-redirects.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "HTTP, meta-refresh and script redirects"
+  },
+  {
+   "name": "dyn-download",
+   "file": "dyn-download.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "download link"
+  },
+  {
+   "name": "dyn-worker",
+   "file": "dyn-worker.json",
+   "group": "needs-full-browser",
+   "expect_success": true,
+   "note": "content computed in a Web Worker (the light engine has none → Chromium fallback)"
+  },
+  {
+   "name": "trap-overlay-dismissed",
+   "file": "trap-overlay-dismissed.json",
+   "group": "consent",
+   "expect_success": true,
+   "note": "dismiss the cookie overlay first, then act"
+  },
+  {
+   "name": "trap-consent-wall-necessary",
+   "file": "trap-consent-wall-necessary.json",
+   "group": "consent",
+   "expect_success": true,
+   "note": "content appears only after a consent choice"
+  },
+  {
+   "name": "trap-terms-then-start",
+   "file": "trap-terms-then-start.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "button enabled by a checkbox"
+  },
+  {
+   "name": "trap-dead-button",
+   "file": "trap-dead-button.json",
+   "group": "dead-control",
+   "expect_success": false,
+   "note": "button with no handler: nothing happens"
+  },
+  {
+   "name": "trap-noop-link",
+   "file": "trap-noop-link.json",
+   "group": "dead-control",
+   "expect_success": false,
+   "note": "link whose handler only cancels the click"
+  },
+  {
+   "name": "react-dead-export",
+   "file": "react-dead-export.json",
+   "group": "dead-control",
+   "expect_success": false,
+   "note": "React button without onClick"
+  },
+  {
+   "name": "trap-overlay-click",
+   "file": "trap-overlay-click.json",
+   "group": "covered",
+   "expect_success": false,
+   "note": "button under a full-page cookie overlay"
+  },
+  {
+   "name": "trap-consent-wall-read",
+   "file": "trap-consent-wall-read.json",
+   "group": "wall",
+   "expect_success": false,
+   "note": "only a consent screen is shown; the article is not there"
+  },
+  {
+   "name": "trap-soft-404",
+   "file": "trap-soft-404.json",
+   "group": "error-page",
+   "expect_success": false,
+   "note": "HTTP 200 with a 'page not found' body"
+  },
+  {
+   "name": "trap-http-500",
+   "file": "trap-http-500.json",
+   "group": "error-page",
+   "expect_success": false,
+   "note": "HTTP 500"
+  },
+  {
+   "name": "trap-blocked-403",
+   "file": "trap-blocked-403.json",
+   "group": "blocked",
+   "expect_success": false,
+   "note": "403 'verify you are human' page"
+  },
+  {
+   "name": "trap-login-redirect",
+   "file": "trap-login-redirect.json",
+   "group": "wall",
+   "expect_success": false,
+   "note": "link silently lands on a sign-in page"
+  },
+  {
+   "name": "trap-required-validation",
+   "file": "trap-required-validation.json",
+   "group": "validation",
+   "expect_success": false,
+   "note": "required field empty: browser blocks the submit"
+  },
+  {
+   "name": "trap-pattern-validation",
+   "file": "trap-pattern-validation.json",
+   "group": "validation",
+   "expect_success": false,
+   "note": "pattern mismatch blocks the submit"
+  },
+  {
+   "name": "trap-js-validation",
+   "file": "trap-js-validation.json",
+   "group": "validation",
+   "expect_success": false,
+   "note": "page shows 'Passwords do not match'"
+  },
+  {
+   "name": "vue-newsletter-invalid",
+   "file": "vue-newsletter-invalid.json",
+   "group": "validation",
+   "expect_success": false,
+   "note": "Vue form shows an inline error"
+  },
+  {
+   "name": "htmx-greet-empty",
+   "file": "htmx-greet-empty.json",
+   "group": "validation",
+   "expect_success": false,
+   "note": "server swaps in 'Name is required'"
+  },
+  {
+   "name": "shop-checkout-invalid-zip",
+   "file": "shop-checkout-invalid-zip.json",
+   "group": "server-error",
+   "expect_success": false,
+   "note": "server answers 200 with an error list; no order placed"
+  },
+  {
+   "name": "dyn-login-wrong",
+   "file": "dyn-login-wrong.json",
+   "group": "server-error",
+   "expect_success": false,
+   "note": "wrong password: 200 page says invalid"
+  },
+  {
+   "name": "trap-handler-throws",
+   "file": "trap-handler-throws.json",
+   "group": "script-error",
+   "expect_success": false,
+   "note": "click handler throws"
+  },
+  {
+   "name": "trap-fake-success",
+   "file": "trap-fake-success.json",
+   "group": "failed-request",
+   "expect_success": false,
+   "note": "UI says 'Saved!' while the save request returns 500"
+  },
+  {
+   "name": "trap-api-silent",
+   "file": "trap-api-silent.json",
+   "group": "failed-request",
+   "expect_success": false,
+   "note": "request fails, UI stays silent"
+  },
+  {
+   "name": "react-archive-silent",
+   "file": "react-archive-silent.json",
+   "group": "failed-request",
+   "expect_success": false,
+   "note": "React swallows a failed POST"
+  },
+  {
+   "name": "trap-readonly",
+   "file": "trap-readonly.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "read-only field"
+  },
+  {
+   "name": "trap-input-reverts",
+   "file": "trap-input-reverts.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "page rejects the typed characters"
+  },
+  {
+   "name": "trap-select-missing",
+   "file": "trap-select-missing.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "option does not exist"
+  },
+  {
+   "name": "trap-disabled-terms",
+   "file": "trap-disabled-terms.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "button is disabled"
+  },
+  {
+   "name": "shop-out-of-stock",
+   "file": "shop-out-of-stock.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "add-to-cart disabled"
+  },
+  {
+   "name": "trap-aria-disabled",
+   "file": "trap-aria-disabled.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "aria-disabled custom button"
+  },
+  {
+   "name": "trap-checkbox-reverts",
+   "file": "trap-checkbox-reverts.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "checkbox un-checks itself"
+  },
+  {
+   "name": "alpine-hidden-link",
+   "file": "alpine-hidden-link.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "link inside a closed menu (hidden)"
+  },
+  {
+   "name": "trap-missing-element",
+   "file": "trap-missing-element.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "element does not exist"
+  },
+  {
+   "name": "trap-spinner",
+   "file": "trap-spinner.json",
+   "group": "timeout",
+   "expect_success": false,
+   "note": "content never arrives"
+  },
+  {
+   "name": "trap-hang",
+   "file": "trap-hang.json",
+   "group": "timeout",
+   "expect_success": false,
+   "note": "server never answers"
+  },
+  {
+   "name": "r2-pay-declined",
+   "file": "r2-pay-declined.json",
+   "group": "click-error",
+   "expect_success": false,
+   "note": "plain text 'Payment declined…' appears after the click"
+  },
+  {
+   "name": "r2-coupon-expired",
+   "file": "r2-coupon-expired.json",
+   "group": "click-error",
+   "expect_success": false,
+   "note": "HTTP 200 answer; the page writes 'This coupon has expired.'"
+  },
+  {
+   "name": "r2-toast-refusal",
+   "file": "r2-toast-refusal.json",
+   "group": "click-error",
+   "expect_success": false,
+   "note": "refusal shown in a toast that disappears again"
+  },
+  {
+   "name": "r2-he-payment-refused",
+   "file": "r2-he-payment-refused.json",
+   "group": "click-error",
+   "expect_success": false,
+   "note": "Hebrew refusal: the payment was declined, the card expired"
+  },
+  {
+   "name": "r2-renewal-failed",
+   "file": "r2-renewal-failed.json",
+   "group": "click-error",
+   "expect_success": false,
+   "note": "a status text changes to 'Renewal failed…'"
+  },
+  {
+   "name": "r2-export-error-dialog",
+   "file": "r2-export-error-dialog.json",
+   "group": "click-error",
+   "expect_success": false,
+   "note": "a dialog opens: 'Something went wrong…'"
+  },
+  {
+   "name": "r2-card-expired-inline",
+   "file": "r2-card-expired-inline.json",
+   "group": "click-error",
+   "expect_success": false,
+   "note": "'Card expired…' appears next to the field"
+  },
+  {
+   "name": "r2-order-declined-page",
+   "file": "r2-order-declined-page.json",
+   "group": "click-error",
+   "expect_success": false,
+   "note": "the button leads to a 'Payment declined' page (HTTP 200)"
+  },
+  {
+   "name": "r2-invite-expired-page",
+   "file": "r2-invite-expired-page.json",
+   "group": "click-error",
+   "expect_success": false,
+   "note": "the link lands on 'This invitation has expired' (HTTP 200)"
+  },
+  {
+   "name": "r2-seat-unavailable",
+   "file": "r2-seat-unavailable.json",
+   "group": "click-error",
+   "expect_success": false,
+   "note": "status region: the seat is no longer available"
+  },
+  {
+   "name": "r2-faq-declined-answer",
+   "file": "r2-faq-declined-answer.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "a help answer about declined payments"
+  },
+  {
+   "name": "r2-faq-live-answer",
+   "file": "r2-faq-live-answer.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "a help answer fetched from the server"
+  },
+  {
+   "name": "r2-error-log",
+   "file": "r2-error-log.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "the user asked to see a list of errors"
+  },
+  {
+   "name": "r2-delete-confirm",
+   "file": "r2-delete-confirm.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "a confirmation question ('cannot be undone')"
+  },
+  {
+   "name": "r2-card-status",
+   "file": "r2-card-status.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "'expires' is not 'expired'"
+  },
+  {
+   "name": "r2-validate-no-errors",
+   "file": "r2-validate-no-errors.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "'no errors found, 0 rows rejected'"
+  },
+  {
+   "name": "r2-reviews-tab",
+   "file": "r2-reviews-tab.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "a customer review says something failed"
+  },
+  {
+   "name": "r2-banner-show-plans",
+   "file": "r2-banner-show-plans.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "an old 'trial has expired' line was on the page before the click"
+  },
+  {
+   "name": "r2-reject-cookies",
+   "file": "r2-reject-cookies.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "'cookies rejected' confirms what was asked"
+  },
+  {
+   "name": "r2-help-declined-article",
+   "file": "r2-help-declined-article.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "a link to a help article about declined payments"
+  },
+  {
+   "name": "r2-help-upload-article",
+   "file": "r2-help-upload-article.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "an article titled 'Upload failed: common causes'"
+  },
+  {
+   "name": "r2-archive-undo-toast",
+   "file": "r2-archive-undo-toast.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "an ordinary toast ('archived. Undo')"
+  },
+  {
+   "name": "r2-he-status-info",
+   "file": "r2-he-status-info.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "Hebrew status text with a conditional sentence"
+  },
+  {
+   "name": "r2-password-rules",
+   "file": "r2-password-rules.json",
+   "group": "click-info",
+   "expect_success": true,
+   "note": "rules text: 'must', 'cannot', 'not allowed'"
+  },
+  {
+   "name": "r2-cover-veil",
+   "file": "r2-cover-veil.json",
+   "group": "covered",
+   "expect_success": false,
+   "note": "a veil fills the card that holds the button"
+  },
+  {
+   "name": "r2-cover-shield",
+   "file": "r2-cover-shield.json",
+   "group": "covered",
+   "expect_success": false,
+   "note": "an invisible full-page layer, nested deep, with no telling class name"
+  },
+  {
+   "name": "r2-cover-bottom-bar",
+   "file": "r2-cover-bottom-bar.json",
+   "group": "covered",
+   "expect_success": false,
+   "note": "the last button of the page sits under a bar fixed to the bottom"
+  },
+  {
+   "name": "r2-cover-sibling",
+   "file": "r2-cover-sibling.json",
+   "group": "covered",
+   "expect_success": false,
+   "note": "an invisible link is positioned on top of the button"
+  },
+  {
+   "name": "r2-cover-backdrop",
+   "file": "r2-cover-backdrop.json",
+   "group": "covered",
+   "expect_success": false,
+   "note": "a pop-up backdrop defined only in a stylesheet, nested deep"
+  },
+  {
+   "name": "r2-cover-menu",
+   "file": "r2-cover-menu.json",
+   "group": "covered",
+   "expect_success": false,
+   "note": "an open menu hangs over the button"
+  },
+  {
+   "name": "r2-cover-shift",
+   "file": "r2-cover-shift.json",
+   "group": "covered",
+   "expect_success": false,
+   "note": "a block moved up with position:relative lies over the button"
+  },
+  {
+   "name": "r2-cover-after-post",
+   "file": "r2-cover-after-post.json",
+   "group": "covered",
+   "expect_success": false,
+   "note": "covered button after a form was sent (the run cannot be replayed from the start)"
+  },
+  {
+   "name": "r2-cover-ribbon",
+   "file": "r2-cover-ribbon.json",
+   "group": "positioned-not-covering",
+   "expect_success": true,
+   "note": "a corner ribbon in the same card"
+  },
+  {
+   "name": "r2-cover-top-bar",
+   "file": "r2-cover-top-bar.json",
+   "group": "positioned-not-covering",
+   "expect_success": true,
+   "note": "a bar fixed to the top; the page leaves room for it"
+  },
+  {
+   "name": "r2-cover-icon-field",
+   "file": "r2-cover-icon-field.json",
+   "group": "positioned-not-covering",
+   "expect_success": true,
+   "note": "a small icon positioned inside a text field"
+  },
+  {
+   "name": "r2-cover-drawer",
+   "file": "r2-cover-drawer.json",
+   "group": "positioned-not-covering",
+   "expect_success": true,
+   "note": "a full-size drawer that is moved off screen with a transform"
+  },
+  {
+   "name": "r2-cover-chat",
+   "file": "r2-cover-chat.json",
+   "group": "positioned-not-covering",
+   "expect_success": true,
+   "note": "a chat bubble fixed in the corner"
+  },
+  {
+   "name": "r2-cover-ribbon-after-post",
+   "file": "r2-cover-ribbon-after-post.json",
+   "group": "needs-layout",
+   "expect_success": true,
+   "note": "a ribbon next to the button, after a form was sent"
+  },
+  {
+   "name": "r2-cover-dialog-inside",
+   "file": "r2-cover-dialog-inside.json",
+   "group": "positioned-not-covering",
+   "expect_success": true,
+   "note": "the button is inside the layer that covers the page"
+  },
+  {
+   "name": "r2-open-login-next",
+   "file": "r2-open-login-next.json",
+   "group": "wall",
+   "expect_success": false,
+   "note": "HTTP redirect to the sign-in page (?next=…)"
+  },
+  {
+   "name": "r2-open-login-plain",
+   "file": "r2-open-login-plain.json",
+   "group": "wall",
+   "expect_success": false,
+   "note": "HTTP redirect to the sign-in page; nothing in the address says why"
+  },
+  {
+   "name": "r2-open-login-meta",
+   "file": "r2-open-login-meta.json",
+   "group": "wall",
+   "expect_success": false,
+   "note": "meta refresh to the sign-in page"
+  },
+  {
+   "name": "r2-open-login-script",
+   "file": "r2-open-login-script.json",
+   "group": "wall",
+   "expect_success": false,
+   "note": "script redirect to the sign-in page"
+  },
+  {
+   "name": "r2-signin-direct",
+   "file": "r2-signin-direct.json",
+   "group": "auth",
+   "expect_success": true,
+   "note": "opening a sign-in page on purpose and signing in (fixture test account)"
+  },
+  {
+   "name": "r2-login-redirect-allowed",
+   "file": "r2-login-redirect-allowed.json",
+   "group": "auth",
+   "expect_success": true,
+   "note": "the scenario expects the sign-in redirect and logs in"
+  },
+  {
+   "name": "r2-redirect-plain",
+   "file": "r2-redirect-plain.json",
+   "group": "auth",
+   "expect_success": true,
+   "note": "an ordinary redirect is not a sign-in wall"
+  },
+  {
+   "name": "r2-redirect-signin-help",
+   "file": "r2-redirect-signin-help.json",
+   "group": "auth",
+   "expect_success": true,
+   "note": "redirect to a help page whose address contains 'signin'"
+  },
+  {
+   "name": "r2-table-cell",
+   "file": "r2-table-cell.json",
+   "group": "extract",
+   "expect_success": true,
+   "note": "one table cell comes back as a text value"
+  },
+  {
+   "name": "r2-table-column-list",
+   "file": "r2-table-column-list.json",
+   "group": "extract",
+   "expect_success": true,
+   "note": "several matching rows still come back as a list"
+  },
+  {
+   "name": "r2-table-cell-all",
+   "file": "r2-table-cell-all.json",
+   "group": "extract",
+   "expect_success": true,
+   "note": "all:true keeps the list form"
+  },
+  {
+   "name": "r2-hidden-extract-keeps-run",
+   "file": "r2-hidden-extract-keeps-run.json",
+   "group": "extract",
+   "expect_success": true,
+   "note": "one requested element is hidden: reported as not visible, the run stands"
+  },
+  {
+   "name": "r2-hidden-extract-step",
+   "file": "r2-hidden-extract-step.json",
+   "group": "extract",
+   "expect_success": true,
+   "note": "an extract step on a hidden element does not stop the following steps"
+  },
+  {
+   "name": "r2-missing-extract",
+   "file": "r2-missing-extract.json",
+   "group": "extract",
+   "expect_success": false,
+   "note": "an element that does not exist still fails the run"
+  },
+  {
+   "name": "r2-hidden-extract-expected",
+   "file": "r2-hidden-extract-expected.json",
+   "group": "extract",
+   "expect_success": false,
+   "note": "the scenario requires the hidden value: its expectation fails"
+  },
+  {
+   "name": "r2-sync-xhr-config",
+   "file": "r2-sync-xhr-config.json",
+   "group": "sync-xhr",
+   "expect_success": true,
+   "note": "a page that reads its settings with a synchronous request (cookies included)"
+  },
+  {
+   "name": "r2-sure-static-missing",
+   "file": "r2-sure-static-missing.json",
+   "group": "certain",
+   "expect_success": false,
+   "note": "static page: the element does not exist"
+  },
+  {
+   "name": "r2-sure-static-dead",
+   "file": "r2-sure-static-dead.json",
+   "group": "certain",
+   "expect_success": false,
+   "note": "static page: a button that nothing listens to"
+  },
+  {
+   "name": "r2-sure-static-option",
+   "file": "r2-sure-static-option.json",
+   "group": "certain",
+   "expect_success": false,
+   "note": "the option does not exist"
+  },
+  {
+   "name": "r2-sure-static-hidden",
+   "file": "r2-sure-static-hidden.json",
+   "group": "certain",
+   "expect_success": false,
+   "note": "a link hidden with an inline style"
+  }
+ ]
+}

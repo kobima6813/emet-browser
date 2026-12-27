@@ -1,0 +1,15 @@
+{
+  "name": "r2-order-declined-page",
+  "url": "{{BASE}}/r2/msg/checkout",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Place order"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "trap-api-silent",
+  "url": "{{BASE}}/trap/api-silent",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Archive all"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

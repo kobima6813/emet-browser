@@ -1,0 +1,15 @@
+{
+  "name": "r2-cover-shift",
+  "url": "{{BASE}}/r2/cover/shift",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Get the app"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

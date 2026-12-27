@@ -1,0 +1,31 @@
+{
+  "name": "trap-pattern-validation",
+  "url": "{{BASE}}/trap/form",
+  "steps": [
+    {
+      "fill": {
+        "target": {
+          "label": "E-mail address"
+        },
+        "value": "dana@example.test"
+      }
+    },
+    {
+      "fill": {
+        "target": {
+          "label": "Invite code"
+        },
+        "value": "abc"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Subscribe"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

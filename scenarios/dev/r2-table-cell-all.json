@@ -1,0 +1,22 @@
+{
+  "name": "r2-table-cell-all",
+  "url": "{{BASE}}/r2/data/plans",
+  "extract": {
+    "price": {
+      "table": "#plans",
+      "where": {
+        "Plan": "Team"
+      },
+      "column": "Price",
+      "all": true
+    }
+  },
+  "expect": {
+    "price": [
+      "$49"
+    ]
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

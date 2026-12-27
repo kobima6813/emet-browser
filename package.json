@@ -1,0 +1,62 @@
+{
+  "name": "emet-browser",
+  "version": "0.4.0",
+  "description": "A local, honest browser for AI agents: it verifies that each action really happened on the server, returns compact page maps, and uses a light engine with Chromium fallback.",
+  "main": "src/index.js",
+  "license": "MIT",
+  "dependencies": {
+    "jsdom": "^31.3.0"
+  },
+  "bin": {
+    "emet": "bin/emet",
+    "emet-safe": "bin/emet-safe"
+  },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "devDependencies": {
+    "alpinejs": "^3.17.6",
+    "esbuild": "^0.28.2",
+    "gpt-tokenizer": "^4.1.2",
+    "htmx.org": "^2.0.11",
+    "jquery": "^3.8.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "svelte": "^5.63.0",
+    "vue": "^3.5.48"
+  },
+  "scripts": {
+    "test": "node test/run.js",
+    "test:all": "node test/run.js --all",
+    "bench": "node bench/summarize.js",
+    "fixtures": "node fixtures/server.js 8765",
+    "benchmark": "node benchmark/run.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "docs",
+    "benchmark",
+    "README.md",
+    "README.he.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "author": "Yackov Mozgori (K2N Labs)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kobima6813/emet-browser.git"
+  },
+  "homepage": "https://github.com/kobima6813/emet-browser",
+  "bugs": {
+    "url": "https://github.com/kobima6813/emet-browser/issues"
+  },
+  "keywords": [
+    "ai-agents",
+    "browser",
+    "browser-automation",
+    "headless",
+    "agent-verification",
+    "jsdom"
+  ]
+}

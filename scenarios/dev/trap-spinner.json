@@ -1,0 +1,15 @@
+{
+  "name": "trap-spinner",
+  "url": "{{BASE}}/trap/spinner",
+  "steps": [
+    {
+      "wait": {
+        "text": "Report ready"
+      },
+      "timeout_ms": 3000
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

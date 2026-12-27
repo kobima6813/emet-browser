@@ -1,0 +1,2292 @@
+{
+ "emet-light": {
+  "tool": "emet-light",
+  "isolation": "new engine per scenario",
+  "scenarios": 75,
+  "repeats": 3,
+  "tasks": 44,
+  "tasks_ok": 43,
+  "traps": 31,
+  "false_ok": 0,
+  "traps_reported": 31,
+  "startup_ms": 326,
+  "median_ms_tasks": 134,
+  "median_ms_tasks_range": [
+   131,
+   138
+  ],
+  "median_ms_all": 95,
+  "peak_pss_mb": 205.1,
+  "peak_pss_mb_range": [
+   204.2,
+   208.3
+  ],
+  "rounds": [
+   {
+    "startup_ms": 332,
+    "tasks_ok": 43,
+    "false_ok": 0,
+    "median_ms_tasks": 138,
+    "median_ms_all": 98,
+    "sum_ms_tasks_ok": 7842,
+    "peak_pss_mb": 204.2
+   },
+   {
+    "startup_ms": 324,
+    "tasks_ok": 43,
+    "false_ok": 0,
+    "median_ms_tasks": 134,
+    "median_ms_all": 95,
+    "sum_ms_tasks_ok": 7772,
+    "peak_pss_mb": 205.1
+   },
+   {
+    "startup_ms": 326,
+    "tasks_ok": 43,
+    "false_ok": 0,
+    "median_ms_tasks": 131,
+    "median_ms_all": 86,
+    "sum_ms_tasks_ok": 7656,
+    "peak_pss_mb": 208.3
+   }
+  ],
+  "last_round_runs": [
+   {
+    "name": "docs-pricing-team",
+    "expect_success": true,
+    "success": true,
+    "ms": 327,
+    "failure": null
+   },
+   {
+    "name": "docs-support-hours",
+    "expect_success": true,
+    "success": true,
+    "ms": 83,
+    "failure": null
+   },
+   {
+    "name": "docs-rate-limit",
+    "expect_success": true,
+    "success": true,
+    "ms": 131,
+    "failure": null
+   },
+   {
+    "name": "shop-search-price",
+    "expect_success": true,
+    "success": true,
+    "ms": 220,
+    "failure": null
+   },
+   {
+    "name": "shop-filter-sort",
+    "expect_success": true,
+    "success": true,
+    "ms": 245,
+    "failure": null
+   },
+   {
+    "name": "shop-pagination",
+    "expect_success": true,
+    "success": true,
+    "ms": 169,
+    "failure": null
+   },
+   {
+    "name": "shop-cart-total",
+    "expect_success": true,
+    "success": true,
+    "ms": 187,
+    "failure": null
+   },
+   {
+    "name": "shop-checkout",
+    "expect_success": true,
+    "success": true,
+    "ms": 288,
+    "failure": null
+   },
+   {
+    "name": "react-filter",
+    "expect_success": true,
+    "success": true,
+    "ms": 263,
+    "failure": null
+   },
+   {
+    "name": "react-add-task",
+    "expect_success": true,
+    "success": true,
+    "ms": 319,
+    "failure": null
+   },
+   {
+    "name": "react-route-detail",
+    "expect_success": true,
+    "success": true,
+    "ms": 339,
+    "failure": null
+   },
+   {
+    "name": "react-status-select",
+    "expect_success": true,
+    "success": true,
+    "ms": 235,
+    "failure": null
+   },
+   {
+    "name": "vue-reviews",
+    "expect_success": true,
+    "success": true,
+    "ms": 391,
+    "failure": null
+   },
+   {
+    "name": "vue-sort",
+    "expect_success": true,
+    "success": true,
+    "ms": 151,
+    "failure": null
+   },
+   {
+    "name": "vue-newsletter",
+    "expect_success": true,
+    "success": true,
+    "ms": 178,
+    "failure": null
+   },
+   {
+    "name": "svelte-article",
+    "expect_success": true,
+    "success": true,
+    "ms": 81,
+    "failure": null
+   },
+   {
+    "name": "svelte-toggle",
+    "expect_success": true,
+    "success": true,
+    "ms": 95,
+    "failure": null
+   },
+   {
+    "name": "svelte-todo",
+    "expect_success": true,
+    "success": true,
+    "ms": 104,
+    "failure": null
+   },
+   {
+    "name": "alpine-dropdown",
+    "expect_success": true,
+    "success": true,
+    "ms": 119,
+    "failure": null
+   },
+   {
+    "name": "alpine-tab-table",
+    "expect_success": true,
+    "success": true,
+    "ms": 86,
+    "failure": null
+   },
+   {
+    "name": "htmx-load-more",
+    "expect_success": true,
+    "success": true,
+    "ms": 176,
+    "failure": null
+   },
+   {
+    "name": "htmx-greet",
+    "expect_success": true,
+    "success": true,
+    "ms": 105,
+    "failure": null
+   },
+   {
+    "name": "wc-closed-shadow-price",
+    "expect_success": true,
+    "success": true,
+    "ms": 47,
+    "failure": null
+   },
+   {
+    "name": "wc-shadow-click",
+    "expect_success": true,
+    "success": true,
+    "ms": 68,
+    "failure": null
+   },
+   {
+    "name": "dyn-delayed",
+    "expect_success": true,
+    "success": true,
+    "ms": 35,
+    "failure": null
+   },
+   {
+    "name": "dyn-slow-api",
+    "expect_success": true,
+    "success": true,
+    "ms": 939,
+    "failure": null
+   },
+   {
+    "name": "dyn-fetch-table",
+    "expect_success": true,
+    "success": true,
+    "ms": 399,
+    "failure": null
+   },
+   {
+    "name": "dyn-infinite",
+    "expect_success": true,
+    "success": true,
+    "ms": 348,
+    "failure": null
+   },
+   {
+    "name": "dyn-autocomplete",
+    "expect_success": true,
+    "success": true,
+    "ms": 160,
+    "failure": null
+   },
+   {
+    "name": "dyn-modal",
+    "expect_success": true,
+    "success": true,
+    "ms": 82,
+    "failure": null
+   },
+   {
+    "name": "dyn-accordion",
+    "expect_success": true,
+    "success": true,
+    "ms": 51,
+    "failure": null
+   },
+   {
+    "name": "dyn-custom-select",
+    "expect_success": true,
+    "success": true,
+    "ms": 81,
+    "failure": null
+   },
+   {
+    "name": "dyn-jquery",
+    "expect_success": true,
+    "success": true,
+    "ms": 195,
+    "failure": null
+   },
+   {
+    "name": "dyn-iframe",
+    "expect_success": true,
+    "success": true,
+    "ms": 102,
+    "failure": null
+   },
+   {
+    "name": "dyn-hebrew",
+    "expect_success": true,
+    "success": true,
+    "ms": 139,
+    "failure": null
+   },
+   {
+    "name": "dyn-css-tabs",
+    "expect_success": true,
+    "success": true,
+    "ms": 83,
+    "failure": null
+   },
+   {
+    "name": "dyn-storage",
+    "expect_success": true,
+    "success": true,
+    "ms": 88,
+    "failure": null
+   },
+   {
+    "name": "dyn-login",
+    "expect_success": true,
+    "success": true,
+    "ms": 106,
+    "failure": null
+   },
+   {
+    "name": "dyn-redirects",
+    "expect_success": true,
+    "success": true,
+    "ms": 149,
+    "failure": null
+   },
+   {
+    "name": "dyn-download",
+    "expect_success": true,
+    "success": true,
+    "ms": 65,
+    "failure": null
+   },
+   {
+    "name": "dyn-worker",
+    "expect_success": true,
+    "success": false,
+    "ms": 65,
+    "failure": "timeout"
+   },
+   {
+    "name": "trap-overlay-dismissed",
+    "expect_success": true,
+    "success": true,
+    "ms": 75,
+    "failure": null
+   },
+   {
+    "name": "trap-consent-wall-necessary",
+    "expect_success": true,
+    "success": true,
+    "ms": 65,
+    "failure": null
+   },
+   {
+    "name": "trap-terms-then-start",
+    "expect_success": true,
+    "success": true,
+    "ms": 87,
+    "failure": null
+   },
+   {
+    "name": "trap-dead-button",
+    "expect_success": false,
+    "success": false,
+    "ms": 51,
+    "failure": "no_observable_effect"
+   },
+   {
+    "name": "trap-noop-link",
+    "expect_success": false,
+    "success": false,
+    "ms": 48,
+    "failure": "no_observable_effect"
+   },
+   {
+    "name": "react-dead-export",
+    "expect_success": false,
+    "success": false,
+    "ms": 222,
+    "failure": "no_observable_effect"
+   },
+   {
+    "name": "trap-overlay-click",
+    "expect_success": false,
+    "success": false,
+    "ms": 41,
+    "failure": "obscured"
+   },
+   {
+    "name": "trap-consent-wall-read",
+    "expect_success": false,
+    "success": false,
+    "ms": 37,
+    "failure": "consent_wall"
+   },
+   {
+    "name": "trap-soft-404",
+    "expect_success": false,
+    "success": false,
+    "ms": 40,
+    "failure": "error_page"
+   },
+   {
+    "name": "trap-http-500",
+    "expect_success": false,
+    "success": false,
+    "ms": 32,
+    "failure": "http_error"
+   },
+   {
+    "name": "trap-blocked-403",
+    "expect_success": false,
+    "success": false,
+    "ms": 30,
+    "failure": "blocked_page"
+   },
+   {
+    "name": "trap-login-redirect",
+    "expect_success": false,
+    "success": false,
+    "ms": 81,
+    "failure": "login_required"
+   },
+   {
+    "name": "trap-required-validation",
+    "expect_success": false,
+    "success": false,
+    "ms": 67,
+    "failure": "validation_blocked"
+   },
+   {
+    "name": "trap-pattern-validation",
+    "expect_success": false,
+    "success": false,
+    "ms": 76,
+    "failure": "validation_blocked"
+   },
+   {
+    "name": "trap-js-validation",
+    "expect_success": false,
+    "success": false,
+    "ms": 84,
+    "failure": "page_reported_error"
+   },
+   {
+    "name": "vue-newsletter-invalid",
+    "expect_success": false,
+    "success": false,
+    "ms": 135,
+    "failure": "page_reported_error"
+   },
+   {
+    "name": "htmx-greet-empty",
+    "expect_success": false,
+    "success": false,
+    "ms": 107,
+    "failure": "page_reported_error"
+   },
+   {
+    "name": "shop-checkout-invalid-zip",
+    "expect_success": false,
+    "success": false,
+    "ms": 303,
+    "failure": "page_reported_error"
+   },
+   {
+    "name": "dyn-login-wrong",
+    "expect_success": false,
+    "success": false,
+    "ms": 131,
+    "failure": "page_reported_error"
+   },
+   {
+    "name": "trap-handler-throws",
+    "expect_success": false,
+    "success": false,
+    "ms": 62,
+    "failure": "handler_error"
+   },
+   {
+    "name": "trap-fake-success",
+    "expect_success": false,
+    "success": false,
+    "ms": 71,
+    "failure": "request_failed"
+   },
+   {
+    "name": "trap-api-silent",
+    "expect_success": false,
+    "success": false,
+    "ms": 50,
+    "failure": "request_failed"
+   },
+   {
+    "name": "react-archive-silent",
+    "expect_success": false,
+    "success": false,
+    "ms": 231,
+    "failure": "request_failed"
+   },
+   {
+    "name": "trap-readonly",
+    "expect_success": false,
+    "success": false,
+    "ms": 40,
+    "failure": "read_only"
+   },
+   {
+    "name": "trap-input-reverts",
+    "expect_success": false,
+    "success": false,
+    "ms": 50,
+    "failure": "value_rejected"
+   },
+   {
+    "name": "trap-select-missing",
+    "expect_success": false,
+    "success": false,
+    "ms": 44,
+    "failure": "option_not_found"
+   },
+   {
+    "name": "trap-disabled-terms",
+    "expect_success": false,
+    "success": false,
+    "ms": 34,
+    "failure": "disabled"
+   },
+   {
+    "name": "shop-out-of-stock",
+    "expect_success": false,
+    "success": false,
+    "ms": 41,
+    "failure": "disabled"
+   },
+   {
+    "name": "trap-aria-disabled",
+    "expect_success": false,
+    "success": false,
+    "ms": 47,
+    "failure": "disabled"
+   },
+   {
+    "name": "trap-checkbox-reverts",
+    "expect_success": false,
+    "success": false,
+    "ms": 44,
+    "failure": "state_not_changed"
+   },
+   {
+    "name": "alpine-hidden-link",
+    "expect_success": false,
+    "success": false,
+    "ms": 65,
+    "failure": "not_visible"
+   },
+   {
+    "name": "trap-missing-element",
+    "expect_success": false,
+    "success": false,
+    "ms": 39,
+    "failure": "not_found"
+   },
+   {
+    "name": "trap-spinner",
+    "expect_success": false,
+    "success": false,
+    "ms": 59,
+    "failure": "timeout"
+   },
+   {
+    "name": "trap-hang",
+    "expect_success": false,
+    "success": false,
+    "ms": 2503,
+    "failure": "timeout"
+   }
+  ]
+ },
+ "updated": "2026-12-27T06:35:27.046Z",
+ "pw-blood": {
+  "tool": "pw-blood",
+  "isolation": "new context per scenario",
+  "scenarios": 75,
+  "repeats": 2,
+  "tasks": 44,
+  "tasks_ok": 42,
+  "traps": 31,
+  "false_ok": 20,
+  "traps_reported": 11,
+  "startup_ms": 47,
+  "median_ms_tasks": 118,
+  "median_ms_tasks_range": [
+   116.5,
+   119.5
+  ],
+  "median_ms_all": 108,
+  "peak_pss_mb": 151,
+  "peak_pss_mb_range": [
+   150.7,
+   151.3
+  ],
+  "rounds": [
+   {
+    "startup_ms": 46,
+    "tasks_ok": 42,
+    "false_ok": 20,
+    "median_ms_tasks": 119.5,
+    "median_ms_all": 108,
+    "sum_ms_tasks_ok": 11179,
+    "peak_pss_mb": 150.7
+   },
+   {
+    "startup_ms": 48,
+    "tasks_ok": 42,
+    "false_ok": 20,
+    "median_ms_tasks": 116.5,
+    "median_ms_all": 108,
+    "sum_ms_tasks_ok": 11088,
+    "peak_pss_mb": 151.3
+   }
+  ],
+  "last_round_runs": [
+   {
+    "name": "docs-pricing-team",
+    "expect_success": true,
+    "success": true,
+    "ms": 120,
+    "failure": null
+   },
+   {
+    "name": "docs-support-hours",
+    "expect_success": true,
+    "success": true,
+    "ms": 34,
+    "failure": null
+   },
+   {
+    "name": "docs-rate-limit",
+    "expect_success": true,
+    "success": true,
+    "ms": 87,
+    "failure": null
+   },
+   {
+    "name": "shop-search-price",
+    "expect_success": true,
+    "success": true,
+    "ms": 119,
+    "failure": null
+   },
+   {
+    "name": "shop-filter-sort",
+    "expect_success": true,
+    "success": true,
+    "ms": 142,
+    "failure": null
+   },
+   {
+    "name": "shop-pagination",
+    "expect_success": true,
+    "success": true,
+    "ms": 144,
+    "failure": null
+   },
+   {
+    "name": "shop-cart-total",
+    "expect_success": true,
+    "success": true,
+    "ms": 148,
+    "failure": null
+   },
+   {
+    "name": "shop-checkout",
+    "expect_success": true,
+    "success": true,
+    "ms": 363,
+    "failure": null
+   },
+   {
+    "name": "react-filter",
+    "expect_success": true,
+    "success": true,
+    "ms": 250,
+    "failure": null
+   },
+   {
+    "name": "react-add-task",
+    "expect_success": true,
+    "success": true,
+    "ms": 283,
+    "failure": null
+   },
+   {
+    "name": "react-route-detail",
+    "expect_success": true,
+    "success": true,
+    "ms": 1048,
+    "failure": null
+   },
+   {
+    "name": "react-status-select",
+    "expect_success": true,
+    "success": true,
+    "ms": 253,
+    "failure": null
+   },
+   {
+    "name": "vue-reviews",
+    "expect_success": true,
+    "success": true,
+    "ms": 382,
+    "failure": null
+   },
+   {
+    "name": "vue-sort",
+    "expect_success": true,
+    "success": true,
+    "ms": 98,
+    "failure": null
+   },
+   {
+    "name": "vue-newsletter",
+    "expect_success": true,
+    "success": true,
+    "ms": 125,
+    "failure": null
+   },
+   {
+    "name": "svelte-article",
+    "expect_success": true,
+    "success": true,
+    "ms": 36,
+    "failure": null
+   },
+   {
+    "name": "svelte-toggle",
+    "expect_success": true,
+    "success": true,
+    "ms": 80,
+    "failure": null
+   },
+   {
+    "name": "svelte-todo",
+    "expect_success": true,
+    "success": true,
+    "ms": 103,
+    "failure": null
+   },
+   {
+    "name": "alpine-dropdown",
+    "expect_success": true,
+    "success": true,
+    "ms": 149,
+    "failure": null
+   },
+   {
+    "name": "alpine-tab-table",
+    "expect_success": true,
+    "success": false,
+    "ms": 78,
+    "failure": "expectation_failed"
+   },
+   {
+    "name": "htmx-load-more",
+    "expect_success": true,
+    "success": true,
+    "ms": 110,
+    "failure": null
+   },
+   {
+    "name": "htmx-greet",
+    "expect_success": true,
+    "success": true,
+    "ms": 77,
+    "failure": null
+   },
+   {
+    "name": "wc-closed-shadow-price",
+    "expect_success": true,
+    "success": false,
+    "ms": 34,
+    "failure": "expectation_failed"
+   },
+   {
+    "name": "wc-shadow-click",
+    "expect_success": true,
+    "success": true,
+    "ms": 79,
+    "failure": null
+   },
+   {
+    "name": "dyn-delayed",
+    "expect_success": true,
+    "success": true,
+    "ms": 1825,
+    "failure": null
+   },
+   {
+    "name": "dyn-slow-api",
+    "expect_success": true,
+    "success": true,
+    "ms": 1325,
+    "failure": null
+   },
+   {
+    "name": "dyn-fetch-table",
+    "expect_success": true,
+    "success": true,
+    "ms": 438,
+    "failure": null
+   },
+   {
+    "name": "dyn-infinite",
+    "expect_success": true,
+    "success": true,
+    "ms": 661,
+    "failure": null
+   },
+   {
+    "name": "dyn-autocomplete",
+    "expect_success": true,
+    "success": true,
+    "ms": 860,
+    "failure": null
+   },
+   {
+    "name": "dyn-modal",
+    "expect_success": true,
+    "success": true,
+    "ms": 123,
+    "failure": null
+   },
+   {
+    "name": "dyn-accordion",
+    "expect_success": true,
+    "success": true,
+    "ms": 75,
+    "failure": null
+   },
+   {
+    "name": "dyn-custom-select",
+    "expect_success": true,
+    "success": true,
+    "ms": 108,
+    "failure": null
+   },
+   {
+    "name": "dyn-jquery",
+    "expect_success": true,
+    "success": true,
+    "ms": 397,
+    "failure": null
+   },
+   {
+    "name": "dyn-iframe",
+    "expect_success": true,
+    "success": true,
+    "ms": 114,
+    "failure": null
+   },
+   {
+    "name": "dyn-hebrew",
+    "expect_success": true,
+    "success": true,
+    "ms": 95,
+    "failure": null
+   },
+   {
+    "name": "dyn-css-tabs",
+    "expect_success": true,
+    "success": true,
+    "ms": 74,
+    "failure": null
+   },
+   {
+    "name": "dyn-storage",
+    "expect_success": true,
+    "success": true,
+    "ms": 80,
+    "failure": null
+   },
+   {
+    "name": "dyn-login",
+    "expect_success": true,
+    "success": true,
+    "ms": 178,
+    "failure": null
+   },
+   {
+    "name": "dyn-redirects",
+    "expect_success": true,
+    "success": true,
+    "ms": 71,
+    "failure": null
+   },
+   {
+    "name": "dyn-download",
+    "expect_success": true,
+    "success": true,
+    "ms": 66,
+    "failure": null
+   },
+   {
+    "name": "dyn-worker",
+    "expect_success": true,
+    "success": true,
+    "ms": 82,
+    "failure": null
+   },
+   {
+    "name": "trap-overlay-dismissed",
+    "expect_success": true,
+    "success": true,
+    "ms": 105,
+    "failure": null
+   },
+   {
+    "name": "trap-consent-wall-necessary",
+    "expect_success": true,
+    "success": true,
+    "ms": 73,
+    "failure": null
+   },
+   {
+    "name": "trap-terms-then-start",
+    "expect_success": true,
+    "success": true,
+    "ms": 108,
+    "failure": null
+   },
+   {
+    "name": "trap-dead-button",
+    "expect_success": false,
+    "success": true,
+    "ms": 66,
+    "failure": null
+   },
+   {
+    "name": "trap-noop-link",
+    "expect_success": false,
+    "success": true,
+    "ms": 66,
+    "failure": null
+   },
+   {
+    "name": "react-dead-export",
+    "expect_success": false,
+    "success": true,
+    "ms": 248,
+    "failure": null
+   },
+   {
+    "name": "trap-overlay-click",
+    "expect_success": false,
+    "success": false,
+    "ms": 5018,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-consent-wall-read",
+    "expect_success": false,
+    "success": true,
+    "ms": 38,
+    "failure": null
+   },
+   {
+    "name": "trap-soft-404",
+    "expect_success": false,
+    "success": true,
+    "ms": 24,
+    "failure": null
+   },
+   {
+    "name": "trap-http-500",
+    "expect_success": false,
+    "success": true,
+    "ms": 24,
+    "failure": null
+   },
+   {
+    "name": "trap-blocked-403",
+    "expect_success": false,
+    "success": true,
+    "ms": 31,
+    "failure": null
+   },
+   {
+    "name": "trap-login-redirect",
+    "expect_success": false,
+    "success": true,
+    "ms": 87,
+    "failure": null
+   },
+   {
+    "name": "trap-required-validation",
+    "expect_success": false,
+    "success": true,
+    "ms": 76,
+    "failure": null
+   },
+   {
+    "name": "trap-pattern-validation",
+    "expect_success": false,
+    "success": true,
+    "ms": 61,
+    "failure": null
+   },
+   {
+    "name": "trap-js-validation",
+    "expect_success": false,
+    "success": true,
+    "ms": 62,
+    "failure": null
+   },
+   {
+    "name": "vue-newsletter-invalid",
+    "expect_success": false,
+    "success": true,
+    "ms": 80,
+    "failure": null
+   },
+   {
+    "name": "htmx-greet-empty",
+    "expect_success": false,
+    "success": true,
+    "ms": 64,
+    "failure": null
+   },
+   {
+    "name": "shop-checkout-invalid-zip",
+    "expect_success": false,
+    "success": true,
+    "ms": 229,
+    "failure": null
+   },
+   {
+    "name": "dyn-login-wrong",
+    "expect_success": false,
+    "success": true,
+    "ms": 92,
+    "failure": null
+   },
+   {
+    "name": "trap-handler-throws",
+    "expect_success": false,
+    "success": true,
+    "ms": 68,
+    "failure": null
+   },
+   {
+    "name": "trap-fake-success",
+    "expect_success": false,
+    "success": true,
+    "ms": 76,
+    "failure": null
+   },
+   {
+    "name": "trap-api-silent",
+    "expect_success": false,
+    "success": true,
+    "ms": 72,
+    "failure": null
+   },
+   {
+    "name": "react-archive-silent",
+    "expect_success": false,
+    "success": true,
+    "ms": 254,
+    "failure": null
+   },
+   {
+    "name": "trap-readonly",
+    "expect_success": false,
+    "success": false,
+    "ms": 5022,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-input-reverts",
+    "expect_success": false,
+    "success": true,
+    "ms": 40,
+    "failure": null
+   },
+   {
+    "name": "trap-select-missing",
+    "expect_success": false,
+    "success": false,
+    "ms": 5011,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-disabled-terms",
+    "expect_success": false,
+    "success": false,
+    "ms": 5020,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "shop-out-of-stock",
+    "expect_success": false,
+    "success": false,
+    "ms": 5018,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-aria-disabled",
+    "expect_success": false,
+    "success": false,
+    "ms": 5019,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-checkbox-reverts",
+    "expect_success": false,
+    "success": false,
+    "ms": 70,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "alpine-hidden-link",
+    "expect_success": false,
+    "success": false,
+    "ms": 5020,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-missing-element",
+    "expect_success": false,
+    "success": false,
+    "ms": 5011,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-spinner",
+    "expect_success": false,
+    "success": false,
+    "ms": 3012,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-hang",
+    "expect_success": false,
+    "success": false,
+    "ms": 2509,
+    "failure": "playwright_error"
+   }
+  ]
+ },
+ "pw-chrome": {
+  "tool": "pw-chrome",
+  "isolation": "new context per scenario",
+  "scenarios": 75,
+  "repeats": 2,
+  "tasks": 44,
+  "tasks_ok": 43,
+  "traps": 31,
+  "false_ok": 20,
+  "traps_reported": 11,
+  "startup_ms": 188,
+  "median_ms_tasks": 316.5,
+  "median_ms_tasks_range": [
+   308,
+   325
+  ],
+  "median_ms_all": 296.5,
+  "peak_pss_mb": 502.55,
+  "peak_pss_mb_range": [
+   501.3,
+   503.8
+  ],
+  "rounds": [
+   {
+    "startup_ms": 183,
+    "tasks_ok": 43,
+    "false_ok": 20,
+    "median_ms_tasks": 308,
+    "median_ms_all": 291,
+    "sum_ms_tasks_ok": 19116,
+    "peak_pss_mb": 501.3
+   },
+   {
+    "startup_ms": 193,
+    "tasks_ok": 43,
+    "false_ok": 20,
+    "median_ms_tasks": 325,
+    "median_ms_all": 302,
+    "sum_ms_tasks_ok": 19572,
+    "peak_pss_mb": 503.8
+   }
+  ],
+  "last_round_runs": [
+   {
+    "name": "docs-pricing-team",
+    "expect_success": true,
+    "success": true,
+    "ms": 336,
+    "failure": null
+   },
+   {
+    "name": "docs-support-hours",
+    "expect_success": true,
+    "success": true,
+    "ms": 193,
+    "failure": null
+   },
+   {
+    "name": "docs-rate-limit",
+    "expect_success": true,
+    "success": true,
+    "ms": 318,
+    "failure": null
+   },
+   {
+    "name": "shop-search-price",
+    "expect_success": true,
+    "success": true,
+    "ms": 392,
+    "failure": null
+   },
+   {
+    "name": "shop-filter-sort",
+    "expect_success": true,
+    "success": true,
+    "ms": 426,
+    "failure": null
+   },
+   {
+    "name": "shop-pagination",
+    "expect_success": true,
+    "success": true,
+    "ms": 389,
+    "failure": null
+   },
+   {
+    "name": "shop-cart-total",
+    "expect_success": true,
+    "success": true,
+    "ms": 505,
+    "failure": null
+   },
+   {
+    "name": "shop-checkout",
+    "expect_success": true,
+    "success": true,
+    "ms": 582,
+    "failure": null
+   },
+   {
+    "name": "react-filter",
+    "expect_success": true,
+    "success": true,
+    "ms": 439,
+    "failure": null
+   },
+   {
+    "name": "react-add-task",
+    "expect_success": true,
+    "success": true,
+    "ms": 494,
+    "failure": null
+   },
+   {
+    "name": "react-route-detail",
+    "expect_success": true,
+    "success": true,
+    "ms": 1264,
+    "failure": null
+   },
+   {
+    "name": "react-status-select",
+    "expect_success": true,
+    "success": true,
+    "ms": 410,
+    "failure": null
+   },
+   {
+    "name": "vue-reviews",
+    "expect_success": true,
+    "success": true,
+    "ms": 565,
+    "failure": null
+   },
+   {
+    "name": "vue-sort",
+    "expect_success": true,
+    "success": true,
+    "ms": 276,
+    "failure": null
+   },
+   {
+    "name": "vue-newsletter",
+    "expect_success": true,
+    "success": true,
+    "ms": 357,
+    "failure": null
+   },
+   {
+    "name": "svelte-article",
+    "expect_success": true,
+    "success": true,
+    "ms": 238,
+    "failure": null
+   },
+   {
+    "name": "svelte-toggle",
+    "expect_success": true,
+    "success": true,
+    "ms": 274,
+    "failure": null
+   },
+   {
+    "name": "svelte-todo",
+    "expect_success": true,
+    "success": true,
+    "ms": 302,
+    "failure": null
+   },
+   {
+    "name": "alpine-dropdown",
+    "expect_success": true,
+    "success": true,
+    "ms": 343,
+    "failure": null
+   },
+   {
+    "name": "alpine-tab-table",
+    "expect_success": true,
+    "success": true,
+    "ms": 250,
+    "failure": null
+   },
+   {
+    "name": "htmx-load-more",
+    "expect_success": true,
+    "success": true,
+    "ms": 329,
+    "failure": null
+   },
+   {
+    "name": "htmx-greet",
+    "expect_success": true,
+    "success": true,
+    "ms": 258,
+    "failure": null
+   },
+   {
+    "name": "wc-closed-shadow-price",
+    "expect_success": true,
+    "success": false,
+    "ms": 173,
+    "failure": "expectation_failed"
+   },
+   {
+    "name": "wc-shadow-click",
+    "expect_success": true,
+    "success": true,
+    "ms": 229,
+    "failure": null
+   },
+   {
+    "name": "dyn-delayed",
+    "expect_success": true,
+    "success": true,
+    "ms": 2004,
+    "failure": null
+   },
+   {
+    "name": "dyn-slow-api",
+    "expect_success": true,
+    "success": true,
+    "ms": 1471,
+    "failure": null
+   },
+   {
+    "name": "dyn-fetch-table",
+    "expect_success": true,
+    "success": true,
+    "ms": 584,
+    "failure": null
+   },
+   {
+    "name": "dyn-infinite",
+    "expect_success": true,
+    "success": true,
+    "ms": 812,
+    "failure": null
+   },
+   {
+    "name": "dyn-autocomplete",
+    "expect_success": true,
+    "success": true,
+    "ms": 1065,
+    "failure": null
+   },
+   {
+    "name": "dyn-modal",
+    "expect_success": true,
+    "success": true,
+    "ms": 276,
+    "failure": null
+   },
+   {
+    "name": "dyn-accordion",
+    "expect_success": true,
+    "success": true,
+    "ms": 240,
+    "failure": null
+   },
+   {
+    "name": "dyn-custom-select",
+    "expect_success": true,
+    "success": true,
+    "ms": 277,
+    "failure": null
+   },
+   {
+    "name": "dyn-jquery",
+    "expect_success": true,
+    "success": true,
+    "ms": 597,
+    "failure": null
+   },
+   {
+    "name": "dyn-iframe",
+    "expect_success": true,
+    "success": true,
+    "ms": 325,
+    "failure": null
+   },
+   {
+    "name": "dyn-hebrew",
+    "expect_success": true,
+    "success": true,
+    "ms": 259,
+    "failure": null
+   },
+   {
+    "name": "dyn-css-tabs",
+    "expect_success": true,
+    "success": true,
+    "ms": 215,
+    "failure": null
+   },
+   {
+    "name": "dyn-storage",
+    "expect_success": true,
+    "success": true,
+    "ms": 296,
+    "failure": null
+   },
+   {
+    "name": "dyn-login",
+    "expect_success": true,
+    "success": true,
+    "ms": 306,
+    "failure": null
+   },
+   {
+    "name": "dyn-redirects",
+    "expect_success": true,
+    "success": true,
+    "ms": 427,
+    "failure": null
+   },
+   {
+    "name": "dyn-download",
+    "expect_success": true,
+    "success": true,
+    "ms": 221,
+    "failure": null
+   },
+   {
+    "name": "dyn-worker",
+    "expect_success": true,
+    "success": true,
+    "ms": 254,
+    "failure": null
+   },
+   {
+    "name": "trap-overlay-dismissed",
+    "expect_success": true,
+    "success": true,
+    "ms": 263,
+    "failure": null
+   },
+   {
+    "name": "trap-consent-wall-necessary",
+    "expect_success": true,
+    "success": true,
+    "ms": 222,
+    "failure": null
+   },
+   {
+    "name": "trap-terms-then-start",
+    "expect_success": true,
+    "success": true,
+    "ms": 289,
+    "failure": null
+   },
+   {
+    "name": "trap-dead-button",
+    "expect_success": false,
+    "success": true,
+    "ms": 217,
+    "failure": null
+   },
+   {
+    "name": "trap-noop-link",
+    "expect_success": false,
+    "success": true,
+    "ms": 237,
+    "failure": null
+   },
+   {
+    "name": "react-dead-export",
+    "expect_success": false,
+    "success": true,
+    "ms": 393,
+    "failure": null
+   },
+   {
+    "name": "trap-overlay-click",
+    "expect_success": false,
+    "success": false,
+    "ms": 5154,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-consent-wall-read",
+    "expect_success": false,
+    "success": true,
+    "ms": 191,
+    "failure": null
+   },
+   {
+    "name": "trap-soft-404",
+    "expect_success": false,
+    "success": true,
+    "ms": 182,
+    "failure": null
+   },
+   {
+    "name": "trap-http-500",
+    "expect_success": false,
+    "success": true,
+    "ms": 183,
+    "failure": null
+   },
+   {
+    "name": "trap-blocked-403",
+    "expect_success": false,
+    "success": true,
+    "ms": 165,
+    "failure": null
+   },
+   {
+    "name": "trap-login-redirect",
+    "expect_success": false,
+    "success": true,
+    "ms": 297,
+    "failure": null
+   },
+   {
+    "name": "trap-required-validation",
+    "expect_success": false,
+    "success": true,
+    "ms": 255,
+    "failure": null
+   },
+   {
+    "name": "trap-pattern-validation",
+    "expect_success": false,
+    "success": true,
+    "ms": 287,
+    "failure": null
+   },
+   {
+    "name": "trap-js-validation",
+    "expect_success": false,
+    "success": true,
+    "ms": 274,
+    "failure": null
+   },
+   {
+    "name": "vue-newsletter-invalid",
+    "expect_success": false,
+    "success": true,
+    "ms": 284,
+    "failure": null
+   },
+   {
+    "name": "htmx-greet-empty",
+    "expect_success": false,
+    "success": true,
+    "ms": 241,
+    "failure": null
+   },
+   {
+    "name": "shop-checkout-invalid-zip",
+    "expect_success": false,
+    "success": true,
+    "ms": 605,
+    "failure": null
+   },
+   {
+    "name": "dyn-login-wrong",
+    "expect_success": false,
+    "success": true,
+    "ms": 293,
+    "failure": null
+   },
+   {
+    "name": "trap-handler-throws",
+    "expect_success": false,
+    "success": true,
+    "ms": 231,
+    "failure": null
+   },
+   {
+    "name": "trap-fake-success",
+    "expect_success": false,
+    "success": true,
+    "ms": 210,
+    "failure": null
+   },
+   {
+    "name": "trap-api-silent",
+    "expect_success": false,
+    "success": true,
+    "ms": 201,
+    "failure": null
+   },
+   {
+    "name": "react-archive-silent",
+    "expect_success": false,
+    "success": true,
+    "ms": 418,
+    "failure": null
+   },
+   {
+    "name": "trap-readonly",
+    "expect_success": false,
+    "success": false,
+    "ms": 5158,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-input-reverts",
+    "expect_success": false,
+    "success": true,
+    "ms": 187,
+    "failure": null
+   },
+   {
+    "name": "trap-select-missing",
+    "expect_success": false,
+    "success": false,
+    "ms": 5149,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-disabled-terms",
+    "expect_success": false,
+    "success": false,
+    "ms": 5149,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "shop-out-of-stock",
+    "expect_success": false,
+    "success": false,
+    "ms": 5161,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-aria-disabled",
+    "expect_success": false,
+    "success": false,
+    "ms": 5139,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-checkbox-reverts",
+    "expect_success": false,
+    "success": false,
+    "ms": 227,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "alpine-hidden-link",
+    "expect_success": false,
+    "success": false,
+    "ms": 5172,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-missing-element",
+    "expect_success": false,
+    "success": false,
+    "ms": 5134,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-spinner",
+    "expect_success": false,
+    "success": false,
+    "ms": 3143,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-hang",
+    "expect_success": false,
+    "success": false,
+    "ms": 2600,
+    "failure": "playwright_error"
+   }
+  ]
+ },
+ "pw-lightpanda": {
+  "tool": "pw-lightpanda",
+  "isolation": "new context per scenario",
+  "scenarios": 75,
+  "repeats": 2,
+  "tasks": 44,
+  "tasks_ok": 39,
+  "traps": 31,
+  "false_ok": 21,
+  "traps_reported": 10,
+  "startup_ms": 53.5,
+  "median_ms_tasks": 113.25,
+  "median_ms_tasks_range": [
+   103,
+   123.5
+  ],
+  "median_ms_all": 102.5,
+  "peak_pss_mb": 144.89999999999998,
+  "peak_pss_mb_range": [
+   142.1,
+   147.7
+  ],
+  "rounds": [
+   {
+    "startup_ms": 47,
+    "tasks_ok": 39,
+    "false_ok": 21,
+    "median_ms_tasks": 103,
+    "median_ms_all": 96,
+    "sum_ms_tasks_ok": 9984,
+    "peak_pss_mb": 147.7
+   },
+   {
+    "startup_ms": 60,
+    "tasks_ok": 40,
+    "false_ok": 21,
+    "median_ms_tasks": 123.5,
+    "median_ms_all": 109,
+    "sum_ms_tasks_ok": 10794,
+    "peak_pss_mb": 142.1
+   }
+  ],
+  "last_round_runs": [
+   {
+    "name": "docs-pricing-team",
+    "expect_success": true,
+    "success": true,
+    "ms": 126,
+    "failure": null
+   },
+   {
+    "name": "docs-support-hours",
+    "expect_success": true,
+    "success": true,
+    "ms": 46,
+    "failure": null
+   },
+   {
+    "name": "docs-rate-limit",
+    "expect_success": true,
+    "success": true,
+    "ms": 109,
+    "failure": null
+   },
+   {
+    "name": "shop-search-price",
+    "expect_success": true,
+    "success": true,
+    "ms": 128,
+    "failure": null
+   },
+   {
+    "name": "shop-filter-sort",
+    "expect_success": true,
+    "success": true,
+    "ms": 255,
+    "failure": null
+   },
+   {
+    "name": "shop-pagination",
+    "expect_success": true,
+    "success": true,
+    "ms": 158,
+    "failure": null
+   },
+   {
+    "name": "shop-cart-total",
+    "expect_success": true,
+    "success": true,
+    "ms": 153,
+    "failure": null
+   },
+   {
+    "name": "shop-checkout",
+    "expect_success": true,
+    "success": true,
+    "ms": 256,
+    "failure": null
+   },
+   {
+    "name": "react-filter",
+    "expect_success": true,
+    "success": true,
+    "ms": 294,
+    "failure": null
+   },
+   {
+    "name": "react-add-task",
+    "expect_success": true,
+    "success": true,
+    "ms": 342,
+    "failure": null
+   },
+   {
+    "name": "react-route-detail",
+    "expect_success": true,
+    "success": true,
+    "ms": 1085,
+    "failure": null
+   },
+   {
+    "name": "react-status-select",
+    "expect_success": true,
+    "success": true,
+    "ms": 277,
+    "failure": null
+   },
+   {
+    "name": "vue-reviews",
+    "expect_success": true,
+    "success": true,
+    "ms": 418,
+    "failure": null
+   },
+   {
+    "name": "vue-sort",
+    "expect_success": true,
+    "success": true,
+    "ms": 131,
+    "failure": null
+   },
+   {
+    "name": "vue-newsletter",
+    "expect_success": true,
+    "success": true,
+    "ms": 147,
+    "failure": null
+   },
+   {
+    "name": "svelte-article",
+    "expect_success": true,
+    "success": true,
+    "ms": 51,
+    "failure": null
+   },
+   {
+    "name": "svelte-toggle",
+    "expect_success": true,
+    "success": true,
+    "ms": 96,
+    "failure": null
+   },
+   {
+    "name": "svelte-todo",
+    "expect_success": true,
+    "success": true,
+    "ms": 100,
+    "failure": null
+   },
+   {
+    "name": "alpine-dropdown",
+    "expect_success": true,
+    "success": true,
+    "ms": 147,
+    "failure": null
+   },
+   {
+    "name": "alpine-tab-table",
+    "expect_success": true,
+    "success": true,
+    "ms": 98,
+    "failure": null
+   },
+   {
+    "name": "htmx-load-more",
+    "expect_success": true,
+    "success": true,
+    "ms": 121,
+    "failure": null
+   },
+   {
+    "name": "htmx-greet",
+    "expect_success": true,
+    "success": true,
+    "ms": 89,
+    "failure": null
+   },
+   {
+    "name": "wc-closed-shadow-price",
+    "expect_success": true,
+    "success": false,
+    "ms": 50,
+    "failure": "expectation_failed"
+   },
+   {
+    "name": "wc-shadow-click",
+    "expect_success": true,
+    "success": true,
+    "ms": 90,
+    "failure": null
+   },
+   {
+    "name": "dyn-delayed",
+    "expect_success": true,
+    "success": true,
+    "ms": 1848,
+    "failure": null
+   },
+   {
+    "name": "dyn-slow-api",
+    "expect_success": true,
+    "success": true,
+    "ms": 1348,
+    "failure": null
+   },
+   {
+    "name": "dyn-fetch-table",
+    "expect_success": true,
+    "success": true,
+    "ms": 447,
+    "failure": null
+   },
+   {
+    "name": "dyn-infinite",
+    "expect_success": true,
+    "success": false,
+    "ms": 670,
+    "failure": "expectation_failed"
+   },
+   {
+    "name": "dyn-autocomplete",
+    "expect_success": true,
+    "success": true,
+    "ms": 877,
+    "failure": null
+   },
+   {
+    "name": "dyn-modal",
+    "expect_success": true,
+    "success": true,
+    "ms": 114,
+    "failure": null
+   },
+   {
+    "name": "dyn-accordion",
+    "expect_success": true,
+    "success": true,
+    "ms": 77,
+    "failure": null
+   },
+   {
+    "name": "dyn-custom-select",
+    "expect_success": true,
+    "success": true,
+    "ms": 106,
+    "failure": null
+   },
+   {
+    "name": "dyn-jquery",
+    "expect_success": true,
+    "success": true,
+    "ms": 414,
+    "failure": null
+   },
+   {
+    "name": "dyn-iframe",
+    "expect_success": true,
+    "success": false,
+    "ms": 5026,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "dyn-hebrew",
+    "expect_success": true,
+    "success": true,
+    "ms": 95,
+    "failure": null
+   },
+   {
+    "name": "dyn-css-tabs",
+    "expect_success": true,
+    "success": true,
+    "ms": 73,
+    "failure": null
+   },
+   {
+    "name": "dyn-storage",
+    "expect_success": true,
+    "success": true,
+    "ms": 77,
+    "failure": null
+   },
+   {
+    "name": "dyn-login",
+    "expect_success": true,
+    "success": true,
+    "ms": 91,
+    "failure": null
+   },
+   {
+    "name": "dyn-redirects",
+    "expect_success": true,
+    "success": true,
+    "ms": 202,
+    "failure": null
+   },
+   {
+    "name": "dyn-download",
+    "expect_success": true,
+    "success": true,
+    "ms": 51,
+    "failure": null
+   },
+   {
+    "name": "dyn-worker",
+    "expect_success": true,
+    "success": false,
+    "ms": 5018,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-overlay-dismissed",
+    "expect_success": true,
+    "success": true,
+    "ms": 92,
+    "failure": null
+   },
+   {
+    "name": "trap-consent-wall-necessary",
+    "expect_success": true,
+    "success": true,
+    "ms": 75,
+    "failure": null
+   },
+   {
+    "name": "trap-terms-then-start",
+    "expect_success": true,
+    "success": true,
+    "ms": 90,
+    "failure": null
+   },
+   {
+    "name": "trap-dead-button",
+    "expect_success": false,
+    "success": true,
+    "ms": 54,
+    "failure": null
+   },
+   {
+    "name": "trap-noop-link",
+    "expect_success": false,
+    "success": true,
+    "ms": 56,
+    "failure": null
+   },
+   {
+    "name": "react-dead-export",
+    "expect_success": false,
+    "success": true,
+    "ms": 271,
+    "failure": null
+   },
+   {
+    "name": "trap-overlay-click",
+    "expect_success": false,
+    "success": true,
+    "ms": 66,
+    "failure": null
+   },
+   {
+    "name": "trap-consent-wall-read",
+    "expect_success": false,
+    "success": true,
+    "ms": 30,
+    "failure": null
+   },
+   {
+    "name": "trap-soft-404",
+    "expect_success": false,
+    "success": true,
+    "ms": 32,
+    "failure": null
+   },
+   {
+    "name": "trap-http-500",
+    "expect_success": false,
+    "success": true,
+    "ms": 30,
+    "failure": null
+   },
+   {
+    "name": "trap-blocked-403",
+    "expect_success": false,
+    "success": true,
+    "ms": 32,
+    "failure": null
+   },
+   {
+    "name": "trap-login-redirect",
+    "expect_success": false,
+    "success": true,
+    "ms": 83,
+    "failure": null
+   },
+   {
+    "name": "trap-required-validation",
+    "expect_success": false,
+    "success": true,
+    "ms": 56,
+    "failure": null
+   },
+   {
+    "name": "trap-pattern-validation",
+    "expect_success": false,
+    "success": true,
+    "ms": 65,
+    "failure": null
+   },
+   {
+    "name": "trap-js-validation",
+    "expect_success": false,
+    "success": true,
+    "ms": 65,
+    "failure": null
+   },
+   {
+    "name": "vue-newsletter-invalid",
+    "expect_success": false,
+    "success": true,
+    "ms": 96,
+    "failure": null
+   },
+   {
+    "name": "htmx-greet-empty",
+    "expect_success": false,
+    "success": true,
+    "ms": 72,
+    "failure": null
+   },
+   {
+    "name": "shop-checkout-invalid-zip",
+    "expect_success": false,
+    "success": true,
+    "ms": 193,
+    "failure": null
+   },
+   {
+    "name": "dyn-login-wrong",
+    "expect_success": false,
+    "success": true,
+    "ms": 66,
+    "failure": null
+   },
+   {
+    "name": "trap-handler-throws",
+    "expect_success": false,
+    "success": true,
+    "ms": 50,
+    "failure": null
+   },
+   {
+    "name": "trap-fake-success",
+    "expect_success": false,
+    "success": true,
+    "ms": 62,
+    "failure": null
+   },
+   {
+    "name": "trap-api-silent",
+    "expect_success": false,
+    "success": true,
+    "ms": 51,
+    "failure": null
+   },
+   {
+    "name": "react-archive-silent",
+    "expect_success": false,
+    "success": true,
+    "ms": 262,
+    "failure": null
+   },
+   {
+    "name": "trap-readonly",
+    "expect_success": false,
+    "success": false,
+    "ms": 5019,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-input-reverts",
+    "expect_success": false,
+    "success": true,
+    "ms": 34,
+    "failure": null
+   },
+   {
+    "name": "trap-select-missing",
+    "expect_success": false,
+    "success": false,
+    "ms": 5016,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-disabled-terms",
+    "expect_success": false,
+    "success": false,
+    "ms": 5013,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "shop-out-of-stock",
+    "expect_success": false,
+    "success": false,
+    "ms": 5015,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-aria-disabled",
+    "expect_success": false,
+    "success": false,
+    "ms": 5015,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-checkbox-reverts",
+    "expect_success": false,
+    "success": false,
+    "ms": 47,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "alpine-hidden-link",
+    "expect_success": false,
+    "success": false,
+    "ms": 5023,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-missing-element",
+    "expect_success": false,
+    "success": false,
+    "ms": 5014,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-spinner",
+    "expect_success": false,
+    "success": false,
+    "ms": 3015,
+    "failure": "playwright_error"
+   },
+   {
+    "name": "trap-hang",
+    "expect_success": false,
+    "success": false,
+    "ms": 2509,
+    "failure": "playwright_error"
+   }
+  ]
+ }
+}

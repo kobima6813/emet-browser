@@ -1,0 +1,21 @@
+{
+  "name": "trap-overlay-click",
+  "url": "{{BASE}}/trap/overlay",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Claim offer"
+      }
+    }
+  ],
+  "extract": {
+    "out": {
+      "css": "#out",
+      "optional": true
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

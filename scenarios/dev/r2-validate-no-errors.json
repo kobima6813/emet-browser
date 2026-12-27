@@ -1,0 +1,23 @@
+{
+  "name": "r2-validate-no-errors",
+  "url": "{{BASE}}/r2/msg/validate",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "Validate file"
+      }
+    }
+  ],
+  "extract": {
+    "out": "#out"
+  },
+  "expect": {
+    "out": {
+      "contains": "no errors found"
+    }
+  },
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

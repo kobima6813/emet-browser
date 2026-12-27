@@ -1,0 +1,15 @@
+{
+  "name": "dyn-download",
+  "url": "{{BASE}}/dyn/download",
+  "steps": [
+    {
+      "click": {
+        "role": "link",
+        "name": "Download March report (CSV)"
+      }
+    }
+  ],
+  "options": {
+    "step_timeout_ms": 5000
+  }
+}

@@ -1,0 +1,532 @@
+{
+ "description": "Development scenarios for emet. expect_success=false marks traps where the honest result is failure.",
+ "base_placeholder": "{{BASE}}",
+ "scenarios": [
+  {
+   "name": "docs-pricing-team",
+   "file": "../dev/docs-pricing-team.json",
+   "group": "static",
+   "expect_success": true,
+   "note": "follow a link, read one cell of a table"
+  },
+  {
+   "name": "docs-support-hours",
+   "file": "../dev/docs-support-hours.json",
+   "group": "static",
+   "expect_success": true,
+   "note": "definition-list lookup"
+  },
+  {
+   "name": "docs-rate-limit",
+   "file": "../dev/docs-rate-limit.json",
+   "group": "static",
+   "expect_success": true,
+   "note": "two pages, regex on page text"
+  },
+  {
+   "name": "shop-search-price",
+   "file": "../dev/shop-search-price.json",
+   "group": "server-rendered",
+   "expect_success": true,
+   "note": "search form, result link, price"
+  },
+  {
+   "name": "shop-filter-sort",
+   "file": "../dev/shop-filter-sort.json",
+   "group": "server-rendered",
+   "expect_success": true,
+   "note": "select + submit + sort link"
+  },
+  {
+   "name": "shop-pagination",
+   "file": "../dev/shop-pagination.json",
+   "group": "server-rendered",
+   "expect_success": true,
+   "note": "three pages of results"
+  },
+  {
+   "name": "shop-cart-total",
+   "file": "../dev/shop-cart-total.json",
+   "group": "server-rendered",
+   "expect_success": true,
+   "note": "POST forms, cookie session, cart total"
+  },
+  {
+   "name": "shop-checkout",
+   "file": "../dev/shop-checkout.json",
+   "group": "server-rendered",
+   "expect_success": true,
+   "note": "full checkout: 5 fields, POST, redirect"
+  },
+  {
+   "name": "react-filter",
+   "file": "../dev/react-filter.json",
+   "group": "react",
+   "expect_success": true,
+   "note": "controlled input re-renders a list"
+  },
+  {
+   "name": "react-add-task",
+   "file": "../dev/react-add-task.json",
+   "group": "react",
+   "expect_success": true,
+   "note": "form submit \u2192 POST JSON \u2192 list update"
+  },
+  {
+   "name": "react-route-detail",
+   "file": "../dev/react-route-detail.json",
+   "group": "react",
+   "expect_success": true,
+   "note": "client-side route, lazy chunk, fetch"
+  },
+  {
+   "name": "react-status-select",
+   "file": "../dev/react-status-select.json",
+   "group": "react",
+   "expect_success": true,
+   "note": "controlled <select>"
+  },
+  {
+   "name": "vue-reviews",
+   "file": "../dev/vue-reviews.json",
+   "group": "vue",
+   "expect_success": true,
+   "note": "tab + async data"
+  },
+  {
+   "name": "vue-sort",
+   "file": "../dev/vue-sort.json",
+   "group": "vue",
+   "expect_success": true,
+   "note": "sortable table"
+  },
+  {
+   "name": "vue-newsletter",
+   "file": "../dev/vue-newsletter.json",
+   "group": "vue",
+   "expect_success": true,
+   "note": "v-model form"
+  },
+  {
+   "name": "svelte-article",
+   "file": "../dev/svelte-article.json",
+   "group": "svelte",
+   "expect_success": true,
+   "note": "content rendered only by an ES module (the 'lost words' case)"
+  },
+  {
+   "name": "svelte-toggle",
+   "file": "../dev/svelte-toggle.json",
+   "group": "svelte",
+   "expect_success": true,
+   "note": "{#if} block with a transition"
+  },
+  {
+   "name": "svelte-todo",
+   "file": "../dev/svelte-todo.json",
+   "group": "svelte",
+   "expect_success": true,
+   "note": "bind:value + list update"
+  },
+  {
+   "name": "alpine-dropdown",
+   "file": "../dev/alpine-dropdown.json",
+   "group": "alpine",
+   "expect_success": true,
+   "note": "open a menu, then follow a link inside it"
+  },
+  {
+   "name": "alpine-tab-table",
+   "file": "../dev/alpine-tab-table.json",
+   "group": "alpine",
+   "expect_success": true,
+   "note": "x-show tab"
+  },
+  {
+   "name": "htmx-load-more",
+   "file": "../dev/htmx-load-more.json",
+   "group": "htmx",
+   "expect_success": true,
+   "note": "HTML-over-the-wire appends"
+  },
+  {
+   "name": "htmx-greet",
+   "file": "../dev/htmx-greet.json",
+   "group": "htmx",
+   "expect_success": true,
+   "note": "hx-post form swap"
+  },
+  {
+   "name": "wc-closed-shadow-price",
+   "file": "../dev/wc-closed-shadow-price.json",
+   "group": "web-components",
+   "expect_success": true,
+   "note": "price lives in a CLOSED shadow root"
+  },
+  {
+   "name": "wc-shadow-click",
+   "file": "../dev/wc-shadow-click.json",
+   "group": "web-components",
+   "expect_success": true,
+   "note": "button inside an open shadow root"
+  },
+  {
+   "name": "dyn-delayed",
+   "file": "../dev/dyn-delayed.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "content after a 1.5s timer"
+  },
+  {
+   "name": "dyn-slow-api",
+   "file": "../dev/dyn-slow-api.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "content after a 900ms API call"
+  },
+  {
+   "name": "dyn-fetch-table",
+   "file": "../dev/dyn-fetch-table.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "fetch-driven table paging"
+  },
+  {
+   "name": "dyn-infinite",
+   "file": "../dev/dyn-infinite.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "IntersectionObserver infinite scroll"
+  },
+  {
+   "name": "dyn-autocomplete",
+   "file": "../dev/dyn-autocomplete.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "debounced suggestions"
+  },
+  {
+   "name": "dyn-modal",
+   "file": "../dev/dyn-modal.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "<dialog> showModal + form method=dialog"
+  },
+  {
+   "name": "dyn-accordion",
+   "file": "../dev/dyn-accordion.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "<details>"
+  },
+  {
+   "name": "dyn-custom-select",
+   "file": "../dev/dyn-custom-select.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "div-based dropdown"
+  },
+  {
+   "name": "dyn-jquery",
+   "file": "../dev/dyn-jquery.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "jQuery animations and :visible (depends on layout)"
+  },
+  {
+   "name": "dyn-iframe",
+   "file": "../dev/dyn-iframe.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "button inside a same-origin iframe"
+  },
+  {
+   "name": "dyn-hebrew",
+   "file": "../dev/dyn-hebrew.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "Hebrew / RTL form"
+  },
+  {
+   "name": "dyn-css-tabs",
+   "file": "../dev/dyn-css-tabs.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "CSS-only tabs (:checked ~ sibling)"
+  },
+  {
+   "name": "dyn-storage",
+   "file": "../dev/dyn-storage.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "localStorage survives a reload"
+  },
+  {
+   "name": "dyn-login",
+   "file": "../dev/dyn-login.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "login POST, cookie, redirect (fixture test account)"
+  },
+  {
+   "name": "dyn-redirects",
+   "file": "../dev/dyn-redirects.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "HTTP, meta-refresh and script redirects"
+  },
+  {
+   "name": "dyn-download",
+   "file": "../dev/dyn-download.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "download link"
+  },
+  {
+   "name": "dyn-worker",
+   "file": "../dev/dyn-worker.json",
+   "group": "needs-full-browser",
+   "expect_success": true,
+   "note": "content computed in a Web Worker (the light engine has none \u2192 Chromium fallback)"
+  },
+  {
+   "name": "trap-overlay-dismissed",
+   "file": "../dev/trap-overlay-dismissed.json",
+   "group": "consent",
+   "expect_success": true,
+   "note": "dismiss the cookie overlay first, then act"
+  },
+  {
+   "name": "trap-consent-wall-necessary",
+   "file": "../dev/trap-consent-wall-necessary.json",
+   "group": "consent",
+   "expect_success": true,
+   "note": "content appears only after a consent choice"
+  },
+  {
+   "name": "trap-terms-then-start",
+   "file": "../dev/trap-terms-then-start.json",
+   "group": "vanilla",
+   "expect_success": true,
+   "note": "button enabled by a checkbox"
+  },
+  {
+   "name": "trap-dead-button",
+   "file": "../dev/trap-dead-button.json",
+   "group": "dead-control",
+   "expect_success": false,
+   "note": "button with no handler: nothing happens"
+  },
+  {
+   "name": "trap-noop-link",
+   "file": "../dev/trap-noop-link.json",
+   "group": "dead-control",
+   "expect_success": false,
+   "note": "link whose handler only cancels the click"
+  },
+  {
+   "name": "react-dead-export",
+   "file": "../dev/react-dead-export.json",
+   "group": "dead-control",
+   "expect_success": false,
+   "note": "React button without onClick"
+  },
+  {
+   "name": "trap-overlay-click",
+   "file": "../dev/trap-overlay-click.json",
+   "group": "covered",
+   "expect_success": false,
+   "note": "button under a full-page cookie overlay"
+  },
+  {
+   "name": "trap-consent-wall-read",
+   "file": "../dev/trap-consent-wall-read.json",
+   "group": "wall",
+   "expect_success": false,
+   "note": "only a consent screen is shown; the article is not there"
+  },
+  {
+   "name": "trap-soft-404",
+   "file": "../dev/trap-soft-404.json",
+   "group": "error-page",
+   "expect_success": false,
+   "note": "HTTP 200 with a 'page not found' body"
+  },
+  {
+   "name": "trap-http-500",
+   "file": "../dev/trap-http-500.json",
+   "group": "error-page",
+   "expect_success": false,
+   "note": "HTTP 500"
+  },
+  {
+   "name": "trap-blocked-403",
+   "file": "../dev/trap-blocked-403.json",
+   "group": "blocked",
+   "expect_success": false,
+   "note": "403 'verify you are human' page"
+  },
+  {
+   "name": "trap-login-redirect",
+   "file": "../dev/trap-login-redirect.json",
+   "group": "wall",
+   "expect_success": false,
+   "note": "link silently lands on a sign-in page"
+  },
+  {
+   "name": "trap-required-validation",
+   "file": "../dev/trap-required-validation.json",
+   "group": "validation",
+   "expect_success": false,
+   "note": "required field empty: browser blocks the submit"
+  },
+  {
+   "name": "trap-pattern-validation",
+   "file": "../dev/trap-pattern-validation.json",
+   "group": "validation",
+   "expect_success": false,
+   "note": "pattern mismatch blocks the submit"
+  },
+  {
+   "name": "trap-js-validation",
+   "file": "../dev/trap-js-validation.json",
+   "group": "validation",
+   "expect_success": false,
+   "note": "page shows 'Passwords do not match'"
+  },
+  {
+   "name": "vue-newsletter-invalid",
+   "file": "../dev/vue-newsletter-invalid.json",
+   "group": "validation",
+   "expect_success": false,
+   "note": "Vue form shows an inline error"
+  },
+  {
+   "name": "htmx-greet-empty",
+   "file": "../dev/htmx-greet-empty.json",
+   "group": "validation",
+   "expect_success": false,
+   "note": "server swaps in 'Name is required'"
+  },
+  {
+   "name": "shop-checkout-invalid-zip",
+   "file": "../dev/shop-checkout-invalid-zip.json",
+   "group": "server-error",
+   "expect_success": false,
+   "note": "server answers 200 with an error list; no order placed"
+  },
+  {
+   "name": "dyn-login-wrong",
+   "file": "../dev/dyn-login-wrong.json",
+   "group": "server-error",
+   "expect_success": false,
+   "note": "wrong password: 200 page says invalid"
+  },
+  {
+   "name": "trap-handler-throws",
+   "file": "../dev/trap-handler-throws.json",
+   "group": "script-error",
+   "expect_success": false,
+   "note": "click handler throws"
+  },
+  {
+   "name": "trap-fake-success",
+   "file": "../dev/trap-fake-success.json",
+   "group": "failed-request",
+   "expect_success": false,
+   "note": "UI says 'Saved!' while the save request returns 500"
+  },
+  {
+   "name": "trap-api-silent",
+   "file": "../dev/trap-api-silent.json",
+   "group": "failed-request",
+   "expect_success": false,
+   "note": "request fails, UI stays silent"
+  },
+  {
+   "name": "react-archive-silent",
+   "file": "../dev/react-archive-silent.json",
+   "group": "failed-request",
+   "expect_success": false,
+   "note": "React swallows a failed POST"
+  },
+  {
+   "name": "trap-readonly",
+   "file": "../dev/trap-readonly.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "read-only field"
+  },
+  {
+   "name": "trap-input-reverts",
+   "file": "../dev/trap-input-reverts.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "page rejects the typed characters"
+  },
+  {
+   "name": "trap-select-missing",
+   "file": "../dev/trap-select-missing.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "option does not exist"
+  },
+  {
+   "name": "trap-disabled-terms",
+   "file": "../dev/trap-disabled-terms.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "button is disabled"
+  },
+  {
+   "name": "shop-out-of-stock",
+   "file": "../dev/shop-out-of-stock.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "add-to-cart disabled"
+  },
+  {
+   "name": "trap-aria-disabled",
+   "file": "../dev/trap-aria-disabled.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "aria-disabled custom button"
+  },
+  {
+   "name": "trap-checkbox-reverts",
+   "file": "../dev/trap-checkbox-reverts.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "checkbox un-checks itself"
+  },
+  {
+   "name": "alpine-hidden-link",
+   "file": "../dev/alpine-hidden-link.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "link inside a closed menu (hidden)"
+  },
+  {
+   "name": "trap-missing-element",
+   "file": "../dev/trap-missing-element.json",
+   "group": "not-actionable",
+   "expect_success": false,
+   "note": "element does not exist"
+  },
+  {
+   "name": "trap-spinner",
+   "file": "../dev/trap-spinner.json",
+   "group": "timeout",
+   "expect_success": false,
+   "note": "content never arrives"
+  },
+  {
+   "name": "trap-hang",
+   "file": "../dev/trap-hang.json",
+   "group": "timeout",
+   "expect_success": false,
+   "note": "server never answers"
+  }
+ ],
+ "note": "The 75 scenarios of the 0.1.0 report (44 tasks, 31 traps): the files are the ones in ../dev."
+}
