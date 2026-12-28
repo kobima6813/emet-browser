@@ -1,6 +1,23 @@
-# emet-browser: a browser for AI agents that checks whether the action really happened
+# emet-browser
 
-*emet* (אמת) is Hebrew for "truth".
+Open-source browser for AI agents that verifies whether every action actually happened. (*emet* / אמת is Hebrew for "truth".)
+
+**10/10** silent-failure traps caught · **0** false successes · **8x** less memory than Chrome across 20 parallel agents
+
+![emet-browser demo](docs/demo.gif)
+
+## Install & reproduce
+
+Requirements: Linux, Node.js 22.22.2 or newer (24.15+ and 26+ also work). Optional: Chrome or Chromium for the
+`chromium` engine (found automatically, or set `EMET_CHROME=/path/to/chrome`).
+
+```sh
+git clone https://github.com/kobima6813/emet-browser.git
+cd emet-browser
+npm ci
+./bin/emet doctor        # shows what this machine can do
+npm run benchmark        # reproduce the public benchmark below locally
+```
 
 **The problem.** An AI agent clicks "Place order", the page says nothing alarming, and the agent reports success.
 But the server refused the save with HTTP 409, the site quietly said the seats are taken, or the click was
@@ -79,18 +96,6 @@ How to read this: Blood Browser is the fastest and lightest of the three, and it
 correctly. On the silent-failure traps it behaved like Playwright + Chrome: it caught the covered button and
 reported success on the other four traps. emet is the only one of the three that caught all five traps, and it
 used about 8x less memory than Playwright + Chrome with 20 agents.
-
-## Install
-
-Requirements: Linux, Node.js 22.22.2 or newer (24.15+ and 26+ also work). Optional: Chrome or Chromium for the
-`chromium` engine (found automatically, or set `EMET_CHROME=/path/to/chrome`).
-
-```sh
-git clone https://github.com/kobima6813/emet-browser.git
-cd emet-browser
-npm ci
-./bin/emet doctor        # shows what this machine can do
-```
 
 ## Quickstart
 
