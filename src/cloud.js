@@ -1,8 +1,22 @@
 "use strict";
 
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
 // Only an explicit check sends data. A client never has access to a browser session.
 const REQUEST_LIMIT = 1024 * 1024;
 const RESPONSE_LIMIT = 128 * 1024;
+const DISABLED = Object.freeze({ enabled: false, check: async () => null });
+
+class CloudCheckError extends Error {
+  constructor(message, { status, retryAfter } = {}) {
+    super(message);
+    this.name = "CloudCheckError";
+    if (status !== undefined) this.status = status;
+    if (retryAfter) this.retryAfter = retryAfter;
+  }
+}
 
 function endpoint(value) {
   const dest = URL.parse(value);
@@ -48,7 +62,11 @@ function encode(input) {
 async function readResult(response) {
   if (response.status !== 200 || !/^application\/json(?:;|$)/i.test(response.headers.get("content-type") || "")) {
     await response.body?.cancel();
-    throw new Error("Unexpected cloud check response (HTTP " + response.status + ")");
+    const retryAfter = response.headers.get("retry-after") || undefined;
+    const extra = retryAfter ? "; Retry-After: " + retryAfter : "";
+    throw new CloudCheckError("Unexpected cloud check response (HTTP " + response.status + ")" + extra, {
+      status: response.status, retryAfter,
+    });
   }
   const chunks = [];
   let total = 0;
@@ -61,14 +79,142 @@ async function readResult(response) {
   try {
     data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
-    throw new Error("Invalid cloud check JSON");
+    throw new CloudCheckError("Invalid cloud check JSON");
   }
   if (!["ALLOW", "REVIEW", "BLOCK"].includes(data?.decision) ||
       typeof data.summary !== "string" || !Array.isArray(data.reasons) ||
       !data.reasons.every(r => typeof r?.code === "string" && typeof r.message === "string")) {
-    throw new Error("Invalid cloud check result");
+    throw new CloudCheckError("Invalid cloud check result");
   }
   return { decision: data.decision, reasons: data.reasons.map(({ code, message }) => ({ code, message })), summary: data.summary };
+}
+
+function credentialsPath() {
+  if (process.env.EMET_CLOUD_CREDENTIALS) return path.resolve(process.env.EMET_CLOUD_CREDENTIALS);
+  return path.join(os.homedir(), ".emet", "cloud.json");
+}
+
+function trustPath() {
+  if (process.env.EMET_CLOUD_TRUST) return path.resolve(process.env.EMET_CLOUD_TRUST);
+  return path.join(path.dirname(credentialsPath()), "cloud-trust.json");
+}
+
+function readTrustFile(file = trustPath()) {
+  const info = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!info) return [];
+  if (!info.isFile()) throw new Error("Cloud trust path must be a regular file");
+  if (process.platform !== "win32" && (info.mode & 0o077)) {
+    throw new Error("Cloud trust file must be readable only by its owner");
+  }
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    throw new Error("Cloud trust file is not valid JSON");
+  }
+  const hosts = Array.isArray(data) ? data : data?.hosts;
+  if (!Array.isArray(hosts) || !hosts.every(host => typeof host === "string" && host.trim())) {
+    throw new Error("Cloud trust file is invalid");
+  }
+  return [...new Set(hosts.map(host => host.trim().toLowerCase()))];
+}
+
+function writeTrustFile(hosts, file = trustPath()) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = file + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify({ hosts: [...new Set(hosts.map(host => host.trim().toLowerCase()))] }, null, 2) + "\n", { mode: 0o600 });
+  fs.renameSync(tmp, file);
+  try { fs.chmodSync(file, 0o600); } catch { /* Windows cannot express POSIX modes */ }
+  return file;
+}
+
+function hostTrusted(url, hosts = readTrustFile()) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return hosts.includes(host);
+  } catch {
+    return false;
+  }
+}
+
+function readCredentialsFile(file = credentialsPath()) {
+  const info = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!info) return null;
+  if (!info.isFile()) throw new Error("Cloud credentials path must be a regular file");
+  if (process.platform !== "win32" && (info.mode & 0o077)) {
+    throw new Error("Cloud credentials file must be readable only by its owner");
+  }
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    throw new Error("Cloud credentials file is not valid JSON");
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Cloud credentials file is invalid");
+  const url = typeof data.url === "string" ? data.url : "";
+  const apiKey = typeof data.apiKey === "string" ? data.apiKey : "";
+  return { url, apiKey, mcp: data.mcp === true, task: typeof data.task === "string" ? data.task : "", file };
+}
+
+function envFlag(name) {
+  const value = process.env[name];
+  if (value === undefined || value === "") return undefined;
+  return /^(1|true|yes|on)$/i.test(value);
+}
+
+/**
+ * Load the service URL and API key. Explicit environment values win, including
+ * empty strings used by tests to force the client off. The key is never logged.
+ */
+function loadCloudCredentials() {
+  const envUrl = process.env.EMET_CLOUD_URL;
+  const envKey = process.env.EMET_CLOUD_API_KEY;
+  if (envUrl !== undefined || envKey !== undefined) {
+    return { url: envUrl || "", apiKey: envKey || "", mcp: envFlag("EMET_CLOUD_MCP") === true, task: process.env.EMET_CLOUD_TASK || "", source: "env" };
+  }
+  const file = readCredentialsFile();
+  if (!file) return { url: "", apiKey: "", mcp: envFlag("EMET_CLOUD_MCP") === true, task: process.env.EMET_CLOUD_TASK || "", source: "none" };
+  return {
+    url: file.url, apiKey: file.apiKey,
+    mcp: envFlag("EMET_CLOUD_MCP") ?? file.mcp,
+    task: file.task || process.env.EMET_CLOUD_TASK || "",
+    source: "file", file: file.file,
+  };
+}
+
+function mcpChecksRequested() {
+  const flag = envFlag("EMET_CLOUD_MCP");
+  if (flag !== undefined) return flag;
+  try {
+    return Boolean(readCredentialsFile()?.mcp);
+  } catch {
+    // A present but unreadable credentials file must not silently disable a
+    // requested check. The MCP guard fails closed when loading later fails.
+    return fs.existsSync(credentialsPath());
+  }
+}
+
+function writeCredentialsFile({ url, apiKey, mcp = true, task = "" }, file = credentialsPath()) {
+  endpoint(url);
+  if (!/^[!-~]+$/.test(apiKey)) throw new TypeError("Invalid cloud API key format");
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = file + ".tmp";
+  const body = { url, apiKey, mcp: Boolean(mcp) };
+  if (task) body.task = String(task).slice(0, 8192);
+  fs.writeFileSync(tmp, JSON.stringify(body, null, 2) + "\n", { mode: 0o600 });
+  fs.renameSync(tmp, file);
+  try { fs.chmodSync(file, 0o600); } catch { /* Windows cannot express POSIX modes */ }
+  return file;
+}
+
+function clearCredentialsFile(file = credentialsPath()) {
+  fs.rmSync(file, { force: true });
+}
+
+function writePinnedTask(task, file = credentialsPath()) {
+  const current = readCredentialsFile(file);
+  if (!current?.url || !current?.apiKey) throw new Error("Pin a task after cloud enable");
+  return writeCredentialsFile({ url: current.url, apiKey: current.apiKey, mcp: current.mcp, task }, file);
 }
 
 /**
@@ -76,11 +222,19 @@ async function readResult(response) {
  * @returns {{enabled:boolean, check: (page:object) => Promise<object|null>}}
  */
 function createCloudClient({
-  url = process.env.EMET_CLOUD_URL,
-  apiKey = process.env.EMET_CLOUD_API_KEY,
+  url,
+  apiKey,
   timeoutMs = 10000,
 } = {}) {
-  if (!url?.trim() || !apiKey?.trim()) return Object.freeze({ enabled: false, check: async () => null });
+  if (url === undefined && apiKey === undefined) {
+    const loaded = loadCloudCredentials();
+    url = loaded.url;
+    apiKey = loaded.apiKey;
+  } else {
+    url = url ?? process.env.EMET_CLOUD_URL;
+    apiKey = apiKey ?? process.env.EMET_CLOUD_API_KEY;
+  }
+  if (!url?.trim() || !apiKey?.trim()) return DISABLED;
   const target = endpoint(url);
   if (!/^[!-~]+$/.test(apiKey)) throw new TypeError("Invalid cloud API key format");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647) {
@@ -99,4 +253,8 @@ function createCloudClient({
   return Object.freeze({ enabled: true, check });
 }
 
-module.exports = { createCloudClient };
+module.exports = {
+  REQUEST_LIMIT, CloudCheckError, createCloudClient, encode, loadCloudCredentials,
+  mcpChecksRequested, credentialsPath, readCredentialsFile, writeCredentialsFile, clearCredentialsFile,
+  trustPath, readTrustFile, writeTrustFile, hostTrusted, writePinnedTask,
+};

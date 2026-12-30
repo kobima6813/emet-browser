@@ -44,7 +44,9 @@ async function main() {
   });
   pages.listen(0, "127.0.0.1");
   await once(pages, "listening");
-  const child = spawn(process.execPath, [require.resolve("../bin/emet"), "mcp"]);
+  const child = spawn(process.execPath, [require.resolve("../bin/emet"), "mcp"], {
+    env: { ...process.env, EMET_CLOUD_URL: "", EMET_CLOUD_API_KEY: "", EMET_CLOUD_MCP: "" },
+  });
   const done = once(child, "close");
   const timeout = setTimeout(() => child.kill("SIGKILL"), 90000);
   let stderr = "";

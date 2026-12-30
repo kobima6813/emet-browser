@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Add opt-in MCP cloud checks. `emet cloud enable` stores credentials in a user-only file so Claude Code, Codex, Cursor and Windsurf can keep using `emet mcp` without writing the key into shared config.
+- Check the current page before MCP tools act or return page data. ALLOW proceeds. BLOCK, REVIEW and service failures stop the tool and are not treated as ALLOW.
+- Redact password, hidden and similar field values, avoid re-checking an unchanged snapshot, and truncate pages that would exceed 1 MiB.
+- Keep the API key out of page processes, child browsers, logs, tool output and scenario interpolation.
+- Match the live check contract: page-only reads, supported control actions, unique snapshot names, press mapped to click or submit, and a page-level fallback when a control cannot be resolved.
+- Cache page-level verdicts per navigation, keep snapshots near 400 KB, accept a session task on `open`, and add a user-only trusted-sites allowlist.
+- Fail closed when a consequential control cannot be checked, disambiguate duplicate labels in the control snapshot, and compute select names the same way as the page map.
+- Recheck when returned content was not covered by the last snapshot, ignore only clock and counter churn, and check large pages in capped chunks.
+- Pin the MCP task from the CLI, lock the first agent task for the whole session, and require interactive confirmation before trusting a host.
+- Split large snapshots on element boundaries with overlap, check chunks one at a time, and reuse unchanged chunks.
+- Keep agent-visible text from SVG, noscript, template, iframe srcdoc, object, canvas, meta and option values in the checked snapshot.
+
 ## 1.0.3
 
 - Check native POSTs that return to the same editor by revisiting its original GET address. Leave receipts and unrelated destinations alone.

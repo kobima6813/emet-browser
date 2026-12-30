@@ -214,8 +214,39 @@ function createHandlers(args = {}) {
       return { closed: true };
     },
   };
+  // MCP cloud checks read a snapshot here. These helpers stay off the
+  // JSON-lines protocol so serve never returns raw HTML by accident.
+  Object.defineProperties(handlers, {
+    snapshot: {
+      enumerable: false,
+      value: async () => {
+        if (!engine) throw new Error("no session: call open first");
+        const info = await engine.pageInfo({ title: true });
+        const html = !info || info.navigationError ? "" : await engine.call("outerHTML");
+        return { url: info?.url || null, title: info?.title || "", html };
+      },
+    },
+    resolveTarget: {
+      enumerable: false,
+      value: async (target) => {
+        if (!engine) throw new Error("no session: call open first");
+        return engine.call("cloudTargetInfo", target);
+      },
+    },
+    pressInfo: {
+      enumerable: false,
+      value: async (target) => {
+        if (!engine) throw new Error("no session: call open first");
+        return engine.call("cloudPressInfo", target);
+      },
+    },
+  });
   return handlers;
 }
+
+const SERVE_METHODS = new Set([
+  "open", "step", "set", "workflow_save", "workflow_list", "observe", "extract", "audit", "state", "close",
+]);
 
 async function serve(args = {}) {
   const handlers = createHandlers(args);
@@ -238,8 +269,8 @@ async function serve(args = {}) {
         out({ id: msg?.id ?? null, error: { message: "expected an object with a method" } });
         return;
       }
-      if (!Object.hasOwn(handlers, msg.method)) {
-        out({ id: msg.id === undefined ? null : msg.id, error: { message: `unknown method ${msg.method}; methods: ${Object.keys(handlers).join(", ")}` } });
+      if (!SERVE_METHODS.has(msg.method)) {
+        out({ id: msg.id === undefined ? null : msg.id, error: { message: `unknown method ${msg.method}; methods: ${[...SERVE_METHODS].join(", ")}` } });
         return;
       }
       try {

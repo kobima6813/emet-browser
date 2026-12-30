@@ -148,13 +148,13 @@ Measured on 30 December 2026 with emet-browser 1.0.3. A deterministic scripted a
 
 ## emet-cloud (optional)
 
-**Sending agents onto pages you don't trust?** emet-cloud is an upcoming hosted page-security check. You'll be able to send a page and the action your agent is about to take, and get back `ALLOW`, `REVIEW` or `BLOCK`.
+**Sending agents onto pages you don't trust?** emet-cloud is an optional hosted page-security check. You can send a page and the action your agent is about to take, and get back `ALLOW`, `REVIEW` or `BLOCK`. MCP can run that check automatically before the agent acts.
 
 <a href="https://emetbrowser.com"><img src="https://img.shields.io/badge/Request%20early%20access-10b981?style=for-the-badge" alt="Request early access"></a>
 
 [Request early access at emetbrowser.com](https://emetbrowser.com).
 
-It's off by default. Nothing is sent unless you configure it and ask for a check.
+It's off by default. Nothing is sent unless you configure credentials. Manual checks still need an explicit `emet check`. MCP checks stay off until you opt in.
 
 ## Reference
 
@@ -251,7 +251,29 @@ For a long-lived tab, create a `Session` with `LightEngine` or `ChromiumEngine`.
 <details>
 <summary><b>emet-cloud client details</b></summary>
 
-To use a hosted check once you have access, set `EMET_CLOUD_URL` to the service origin and supply `EMET_CLOUD_API_KEY` through your environment. HTTPS is required outside loopback. An explicit check sends the supplied URL, HTML and optional context. Redact secrets before sending anything.
+To use a hosted check once you have access, set `EMET_CLOUD_URL` to the service origin and supply `EMET_CLOUD_API_KEY` through your environment, or run `emet cloud enable --url URL` and paste the key on stdin. HTTPS is required outside loopback. An explicit check sends the supplied URL, HTML and optional context. Redact secrets before sending anything.
+
+MCP checks are a separate opt-in. After the four clients already run `emet mcp`, enable checks once for the user account. On a terminal the key is hidden and accepted with Enter. Piped stdin also works.
+
+```sh
+npx emet-browser cloud enable --url https://your-emet-cloud-origin
+```
+
+```powershell
+npx emet-browser cloud enable --url https://your-emet-cloud-origin
+```
+
+That writes `~/.emet/cloud.json` with owner-only permissions. Restart Claude Code, Codex, Cursor or Windsurf afterwards. The key is not written into those clients' MCP config. `EMET_CLOUD_MCP=1` plus credentials also enables MCP checks. With no credentials, MCP behavior stays the same as a local-only install.
+
+To skip remote checks for a host you already trust:
+
+```sh
+npx emet-browser cloud trust add example.com
+```
+
+Adding a host requires an interactive confirmation. Trusting a host skips **all** checks on that host. The allowlist lives in a user-only file beside the credentials. An agent with shell access could still edit that file. A skipped check is reported as `cloud.trusted: true`; REVIEW is never treated as ALLOW.
+
+Pin the user's instruction for MCP checks with `npx emet-browser cloud task "Read the catalog"`. A pinned task wins over `open.task`. If the agent supplies `task`, the first value is locked for the whole MCP session.
 
 ```sh
 emet check https://example.org/catalog --html catalog.html --task "Read the catalog"
@@ -284,6 +306,16 @@ The client sends a JSON `POST /v1/check` with a bearer token. The request is lim
 ```
 
 The default timeout is ten seconds. Redirects, non-200 status codes and invalid responses reject the promise. The application decides how to act on a result.
+
+When MCP checks are enabled, `open` sends `action.type` `open`. `observe` and `extract` omit `action` and reuse a page-level verdict only while the content returned to the agent was covered by the checked snapshot. Clocks and simple counters are ignored as trivial churn. `click`, `fill` and `select` send a supported control action. Select names follow the page map and do not include option text. If two controls share a label, the snapshot for that check keeps the target's real name and form context and disambiguates the other duplicates. `press` maps Enter or Space to `click` or `submit`.
+
+The snapshot drops script and style bodies, stylesheet links and comments, and keeps `data-*` attributes, inline styles and classes. SVG geometry is dropped, but SVG text, titles, descriptions, aria labels and foreignObject text stay in the snapshot. Noscript, template, iframe `srcdoc`, object and canvas fallback, meta content and option values are also kept when the agent can read them. Larger pages are split on element boundaries with about 32 KB of overlap and checked one chunk at a time, up to six chunks. Checking stops at the first result that is not ALLOW. Unchanged chunks are reused on a later check. If content still remains, the tool fails closed.
+
+Expected credits on an ordinary page: `open` usually costs 1, `observe` and `extract` cost 0 when the returned content was already covered, and a click, fill, select or activating press usually costs 1. A post-action re-check runs only when the result exposes new content. A large article can cost one credit per chunk.
+
+Risky actions always get a control check. If a control still cannot be checked, MCP fails closed for form submission, cross-site targets, sensitive wording and unknown targets. A page-level fallback is used only for a clearly low-risk same-site navigation link, and the result is marked `cloud.action_verified: false`. Some ordinary controls may still be stopped. A pinned task can also stop a page whose content conflicts with that instruction.
+
+Only `ALLOW` lets the tool continue. `BLOCK` stops it and returns the summary and reasons. Other `REVIEW` results also stop it. Missing credentials, HTTP 401, 402, 413, 429, 5xx, timeouts and invalid responses fail closed the same way. A 429 reply includes `Retry-After` when the service sends it. The default service limit is 60 checks per minute per key. Each completed check costs one credit. A stopped page stays loaded until the next `open` or `close`.
 
 </details>
 

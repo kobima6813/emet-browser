@@ -1189,6 +1189,21 @@ function install(window, cfg) {
     const info = roleInfo(el);
     return { ref: ref(el), role: info.role || implicitRole(el) || tagOf(el), name: cut(nameOf(el), 120), tag: tagOf(el), inFrame: el.ownerDocument !== document };
   }
+  function describeTarget(el) {
+    if (!el) return {};
+    const name = nameOf(el);
+    const peers = interactiveList().filter((node) => nameOf(node) === name);
+    const form = el.form || null;
+    return {
+      id: el.id || "",
+      href: tagOf(el) === "a" ? attr(el, "href") || "" : "",
+      formAction: form ? attr(form, "action") || "" : "",
+      formMethod: form ? (attr(form, "method") || "get").toLowerCase() : "",
+      inputType: attr(el, "type") || "",
+      inForm: Boolean(form),
+      nameIndex: Math.max(0, peers.indexOf(el)),
+    };
+  }
   function brief(el) {
     let s = tagOf(el);
     if (el.id) s += "#" + el.id;
@@ -4552,6 +4567,30 @@ function install(window, cfg) {
     serializeForLayout: (id) => (beginPass(), serializeForLayout(id)),
     hasText, sizes, outerHTML, pageText: () => (beginPass(), blockText()),
     describe: (id) => (beginPass(), element(id) ? describe(element(id)) : null),
+    cloudTargetInfo(target) {
+      beginPass();
+      const resolved = resolveNow(target, { strict: true });
+      if (!resolved.ok) return resolved;
+      return { ok: true, ...describeTarget(element(resolved.ref)), ...resolved };
+    },
+    cloudPressInfo(target) {
+      beginPass();
+      let resolved = null;
+      if (target !== undefined && target !== null && target !== "") {
+        resolved = resolveNow(target, { strict: true });
+        if (!resolved.ok) return resolved;
+      }
+      const el = resolved ? element(resolved.ref) : document.activeElement;
+      if (!el || el === document.body || el === document.documentElement) return { ok: true, focused: false };
+      const info = { ...describe(el), ...describeTarget(el) };
+      const form = el.form || (tagOf(el) === "form" ? el : null);
+      let submit = null;
+      if (form) {
+        const btn = form.querySelector("button:not([type=button]):not([type=reset]), input[type=submit], input[type=image], button[type=submit]");
+        if (btn) submit = { ...describe(btn), ...describeTarget(btn) };
+      }
+      return { ok: true, focused: true, ...info, type: attr(el, "type") || "", submit };
+    },
     rawValue: (id) => {
       const el = element(id);
       if (!el) return null;
