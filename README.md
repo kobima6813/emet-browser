@@ -6,6 +6,7 @@
 
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square" alt="Apache 2.0"></a>
 <a href="https://www.npmjs.com/package/emet-browser"><img src="https://img.shields.io/npm/v/emet-browser?style=flat-square&color=cb3837&logo=npm" alt="npm"></a>
+<a href="https://glama.ai/mcp/servers/kobima6813/emet-browser"><img src="https://img.shields.io/badge/Glama-emet--browser-555555?style=flat-square" alt="emet-browser on Glama"></a>
 <a href="#miniwob-benchmark"><img src="https://img.shields.io/badge/MiniWoB%2B%2B-60%2F60-10b981?style=flat-square" alt="MiniWoB++ 60/60"></a>
 <a href="#miniwob-benchmark"><img src="https://img.shields.io/badge/warm%20median-192ms-10b981?style=flat-square" alt="192ms"></a>
 <a href="#miniwob-benchmark"><img src="https://img.shields.io/badge/tokens-4x%20fewer-10b981?style=flat-square" alt="4x fewer tokens"></a>
