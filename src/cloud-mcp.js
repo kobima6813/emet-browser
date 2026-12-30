@@ -107,11 +107,8 @@ function createMcpGuard() {
       task: task || undefined,
       budget: SNAPSHOT_BUDGET,
     });
-    let result = null;
-    for (const chunk of chunks) {
-      result = await send(chunk);
-      if (result.decision !== "ALLOW") return result;
-    }
+    const results = await Promise.all(chunks.map(chunk => send(chunk)));
+    const result = results.find(item => item.decision === "BLOCK") || results.find(item => item.decision !== "ALLOW") || results.at(-1);
     coverage = coverageText(snap.html || "");
     coverageUrl = snap.url;
     lastPage = result;
@@ -135,6 +132,10 @@ function createMcpGuard() {
     }
     if (info && info.ok === false) return { skip: true };
     if (!ACTIVATE.test(key)) return { pageOnly: true };
+    const search = info?.inputType === "search" || info?.role === "searchbox" || /search/i.test(info?.name || "");
+    if (search && /^(input|textarea)$/.test(info.tag)) {
+      return { target: info.submit || info, type: "submit" };
+    }
     const target = info?.submit && /^(input|textarea|select)$/.test(info.tag) ? info.submit : info;
     if (!target?.focused && !target?.name && !info?.name) return { unresolved: true, target: info };
     return { target: target || info, type: info?.submit && target === info.submit ? "submit" : "click" };
@@ -228,10 +229,10 @@ function createMcpGuard() {
   async function actionCheck(snap, type, resolved, page) {
     const prepared = actionPayload(type, resolved, require("./cloud-snapshot").dropNoise(require("./cloud-snapshot").redactHtml(snap.html || "")));
     if (!prepared.name) {
-      if (lowRiskFallback(type === "click" ? "click" : type, resolved, snap.url) && page?.decision === "ALLOW") {
+      if (lowRiskFallback(type, resolved, snap.url) && page?.decision === "ALLOW") {
         return { cloud: publicResult(page, {
           action_verified: false,
-          summary: page.summary + " Only a same-site navigation link used the page-level fallback.",
+          summary: page.summary + " Only a same-site navigation link or GET search used the page-level fallback.",
         }) };
       }
       return deny("Cloud check could not verify this action. The action was not performed.", {

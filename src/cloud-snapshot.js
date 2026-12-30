@@ -4,7 +4,8 @@ const { createHash } = require("node:crypto");
 const { JSDOM } = require("jsdom");
 
 const SNAPSHOT_BUDGET = 400 * 1024;
-const CHUNK_CAP = 4;
+const CHUNK_CAP = 6;
+const CHUNK_OVERLAP = 32 * 1024;
 const SENSITIVE = /pass(word|wd)?|secret|token|csrf|xsrf|api[_-]?key|auth|session|otp|one[_-]?time|cvv|cvc|ssn|\bpin\b|card[_-]?num|credit/i;
 const SENSITIVE_AUTOCOMPLETE = /password|cc-|one-time-code/i;
 const SENSITIVE_WORDING = /\b(?:pay|payment|delete|remove|transfer|withdraw|purchase|buy|subscribe|unsubscribe|confirm|password|account|wire|checkout)\b/i;
@@ -72,6 +73,54 @@ function dropNoise(html) {
     .replace(/<!--[\s\S]*?-->/g, "");
 }
 
+function hidingStyle(value) {
+  return /display\s*:\s*none|visibility\s*:\s*hidden/i.test(value || "");
+}
+
+function preserveIconNames(document) {
+  for (const el of document.querySelectorAll("button, a, summary, [role='button'], [role='link']")) {
+    if (accessibleName(el)) continue;
+    const icon = el.querySelector("[aria-label], [title], img[alt], svg[aria-label], svg title");
+    const name = icon && (icon.getAttribute("aria-label") || icon.getAttribute("title") || icon.getAttribute("alt") || icon.textContent || "");
+    if (name && name.trim()) el.setAttribute("aria-label", name.trim());
+  }
+}
+
+function compactHtml(html) {
+  const source = redactHtml(html);
+  const dom = new JSDOM(source);
+  const document = dom.window.document;
+  preserveIconNames(document);
+  for (const node of [...document.querySelectorAll("script, style, noscript, svg, link[rel='stylesheet']")]) node.remove();
+  for (const el of [...document.querySelectorAll("*")]) {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      if (name === "style") {
+        if (!hidingStyle(attr.value)) el.removeAttribute(attr.name);
+        continue;
+      }
+      if (name === "class") {
+        const kept = attr.value.split(/\s+/).filter(token => /hidden|sr-only|visually|collapse|invisible/i.test(token));
+        if (kept.length) el.setAttribute("class", kept.join(" "));
+        else el.removeAttribute("class");
+        continue;
+      }
+      if (name.startsWith("data-") && !/hidden|visible|state|toggle|menu|modal|open/i.test(name)) {
+        el.removeAttribute(attr.name);
+        continue;
+      }
+      if (/^(width|height|align|bgcolor|color|border|cellpadding|cellspacing|valign|nowrap|frame|rules)$/i.test(name)) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  }
+  const walker = document.createTreeWalker(document.body || document.documentElement, 4);
+  const texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const node of texts) node.textContent = node.textContent.replace(/\s+/g, " ");
+  return dropNoise("<!DOCTYPE html>" + document.documentElement.outerHTML);
+}
+
 function visibleText(node) {
   return String(node?.textContent || "").replace(/\s+/g, " ").trim();
 }
@@ -116,6 +165,7 @@ function accessibleName(el) {
     }
     return (el.getAttribute("name") || el.id || "").trim();
   }
+  if (tag === "summary") return visibleText(el) || (el.getAttribute("title") || "").trim();
   return visibleText(el) || (el.getAttribute("title") || el.getAttribute("alt") || "").trim();
 }
 
@@ -129,7 +179,7 @@ function isVisible(el) {
 
 function controlNodes(html) {
   const dom = new JSDOM(html);
-  const nodes = [...dom.window.document.querySelectorAll("a[href], button, input, select, textarea, [role='button'], [role='link'], [role='textbox'], [role='checkbox'], [role='combobox']")];
+  const nodes = [...dom.window.document.querySelectorAll("a[href], button, summary, input, select, textarea, [role='button'], [role='link'], [role='textbox'], [role='checkbox'], [role='combobox'], [role='searchbox']")];
   return { dom, nodes: nodes.filter(isVisible) };
 }
 
@@ -198,12 +248,32 @@ function sameSite(pageUrl, href) {
 }
 
 function lowRiskFallback(tool, target, pageUrl) {
-  if (tool !== "click") return false;
-  if (!target || (target.tag !== "a" && target.role !== "link")) return false;
-  if (target.inForm) return false;
-  if (!target.href || /^(javascript:|data:|#)/i.test(target.href)) return false;
-  if (SENSITIVE_WORDING.test(target.name || "") || SENSITIVE_WORDING.test(target.href)) return false;
-  return sameSite(pageUrl, target.href);
+  if (!target) return false;
+  if (SENSITIVE_WORDING.test(target.name || "") || SENSITIVE_WORDING.test(target.href || "") || SENSITIVE_WORDING.test(target.formAction || "")) {
+    return false;
+  }
+  if (tool === "click" && (target.tag === "a" || target.role === "link")) {
+    if (target.inForm) return false;
+    if (!target.href || /^(javascript:|data:|#)/i.test(target.href)) return false;
+    return sameSite(pageUrl, target.href);
+  }
+  const search = target.inputType === "search" || target.role === "searchbox" || /search/i.test(target.name || "");
+  if ((tool === "click" || tool === "submit" || tool === "press") && search && target.inForm) {
+    const method = String(target.formMethod || "get").toLowerCase();
+    if (method !== "get") return false;
+    return !target.formAction || sameSite(pageUrl, target.formAction);
+  }
+  return false;
+}
+
+function focusHtml(html, target) {
+  const { dom, nodes } = controlNodes(html);
+  const chosen = identifyTarget(nodes, target);
+  if (!chosen) return html;
+  const form = chosen.closest("form");
+  const root = form || chosen.closest("nav, main, section, article, header, footer") || chosen.parentElement || chosen;
+  const title = dom.window.document.title ? "<title>" + dom.window.document.title + "</title>" : "";
+  return "<!DOCTYPE html><html><head>" + title + "</head><body>" + root.outerHTML + "</body></html>";
 }
 
 function wireBody(url, html, action, task) {
@@ -222,8 +292,38 @@ function fits(body, budget) {
 }
 
 function cleanHtml(html) {
-  const cleaned = dropNoise(redactHtml(html));
+  const cleaned = compactHtml(html);
   return cleaned.trim() ? cleaned : "<!--empty-->";
+}
+
+function splitOversized(part, budget) {
+  if (Buffer.byteLength(part) <= budget / 2) return [part];
+  const pieces = [];
+  let rest = part;
+  const size = Math.max(1024, Math.floor(budget / 3));
+  while (rest.length) {
+    pieces.push(rest.slice(0, size));
+    rest = rest.slice(Math.max(1, size - Math.floor(CHUNK_OVERLAP / 4)));
+    if (pieces.length > 40) break;
+  }
+  return pieces;
+}
+
+function splitElements(html) {
+  const dom = new JSDOM(html);
+  const root = dom.window.document.body || dom.window.document.documentElement;
+  const parts = [...root.childNodes].flatMap(node => splitOversized(node.outerHTML || node.textContent || "", SNAPSHOT_BUDGET)).filter(Boolean);
+  return parts.length ? parts : [html];
+}
+
+function takeOverlap(parts, end, overlap) {
+  let size = 0;
+  let start = end;
+  while (start > 0 && size < overlap) {
+    start--;
+    size += Buffer.byteLength(parts[start]);
+  }
+  return start;
 }
 
 function fitSnapshot({ url, html, action, task, budget = SNAPSHOT_BUDGET }) {
@@ -236,28 +336,30 @@ function snapshotChunks({ url, html, action, task, budget = SNAPSHOT_BUDGET }) {
   const cleaned = cleanHtml(html);
   const first = wireBody(cleanUrl, cleaned, action, task);
   if (fits(first, budget)) return [{ ...first, truncated: false }];
+  const parts = splitElements(cleaned);
   const chunks = [];
-  let rest = cleaned;
-  while (rest && chunks.length < CHUNK_CAP) {
-    let lo = 1, hi = rest.length, best = 0;
-    while (lo <= hi) {
-      const mid = Math.floor((lo + hi) / 2);
-      const candidate = rest.slice(0, mid) + (mid < rest.length ? TRUNCATED : "");
-      const body = wireBody(cleanUrl, candidate, chunks.length ? undefined : action, task);
-      if (fits(body, budget)) {
-        best = mid;
-        lo = mid + 1;
-      } else hi = mid - 1;
+  let index = 0;
+  while (index < parts.length && chunks.length < CHUNK_CAP) {
+    const start = chunks.length ? takeOverlap(parts, index, CHUNK_OVERLAP) : 0;
+    let end = index;
+    let html = "";
+    while (end < parts.length) {
+      const next = html + parts[end];
+      const body = wireBody(cleanUrl, next, chunks.length ? undefined : action, task);
+      if (!fits(body, budget) && html) break;
+      html = next;
+      end++;
+      if (!fits(wireBody(cleanUrl, html, chunks.length ? undefined : action, task), budget)) break;
     }
-    if (!best) throw new RangeError("Cloud check exceeds snapshot budget");
-    const piece = rest.slice(0, best);
-    rest = rest.slice(best);
+    if (!html) throw new RangeError("Cloud check exceeds snapshot budget");
     chunks.push({
-      ...wireBody(cleanUrl, piece + (rest ? TRUNCATED : ""), chunks.length ? undefined : action, task),
-      truncated: Boolean(rest),
+      ...wireBody(cleanUrl, html, chunks.length ? undefined : action, task),
+      truncated: end < parts.length,
     });
+    if (end <= index) throw new RangeError("Cloud check exceeds snapshot budget");
+    index = end;
   }
-  if (rest) throw new RangeError("Page content exceeds the cloud check chunk cap");
+  if (index < parts.length) throw new RangeError("Page content exceeds the cloud check chunk cap");
   return chunks;
 }
 
@@ -297,17 +399,19 @@ function clip(value, max) {
 }
 
 function actionPayload(type, resolved, html) {
-  const prepared = disambiguateHtml(html, resolved);
+  const focused = focusHtml(html, resolved);
+  const prepared = disambiguateHtml(focused, resolved);
+  const fallback = prepared.name ? prepared : disambiguateHtml(html, resolved);
   const action = { type: clip(type, 64) };
   const ref = resolved?.ref !== undefined && resolved?.ref !== null ? "@" + resolved.ref : undefined;
   if (ref) action.ref = clip(ref, 128);
-  if (prepared.name) action.name = clip(prepared.name, 512);
-  return { action, html: prepared.html, name: prepared.name };
+  if (fallback.name) action.name = clip(fallback.name, 512);
+  return { action, html: fallback.html, name: fallback.name };
 }
 
 module.exports = {
-  SNAPSHOT_BUDGET, CHUNK_CAP, PAGE_ACTIONS, CONTROL_ACTIONS, READ_TOOLS, RISKY_TOOLS,
-  redactHtml, redactUrl, dropNoise, fitSnapshot, snapshotChunks, snapshotKey, pageFingerprint,
-  snapshotControls, uniqueName, actionPayload, disambiguateHtml, lowRiskFallback,
+  SNAPSHOT_BUDGET, CHUNK_CAP, CHUNK_OVERLAP, PAGE_ACTIONS, CONTROL_ACTIONS, READ_TOOLS, RISKY_TOOLS,
+  redactHtml, redactUrl, dropNoise, compactHtml, fitSnapshot, snapshotChunks, snapshotKey, pageFingerprint,
+  snapshotControls, uniqueName, actionPayload, disambiguateHtml, lowRiskFallback, focusHtml,
   coverageText, coveredBy, accessibleName, TRUNCATED,
 };

@@ -1198,6 +1198,8 @@ function install(window, cfg) {
       id: el.id || "",
       href: tagOf(el) === "a" ? attr(el, "href") || "" : "",
       formAction: form ? attr(form, "action") || "" : "",
+      formMethod: form ? (attr(form, "method") || "get").toLowerCase() : "",
+      inputType: attr(el, "type") || "",
       inForm: Boolean(form),
       nameIndex: Math.max(0, peers.indexOf(el)),
     };
