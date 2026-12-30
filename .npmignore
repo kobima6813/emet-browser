@@ -1,0 +1,9 @@
+test/
+scripts/
+node_modules/
+coverage/
+.env
+.env.*
+*.log
+*.tgz
+*.zip

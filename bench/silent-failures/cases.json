@@ -1,0 +1,397 @@
+{
+  "traps": [
+    {
+      "id": "t01",
+      "name": "Dead button",
+      "path": "/traps/t01-dead-button.html",
+      "why": "The button has no handler; clicking it changes nothing.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#sync",
+        "label": "Sync profile"
+      },
+      "evidence": []
+    },
+    {
+      "id": "t02",
+      "name": "Disabled-looking no-op",
+      "path": "/traps/t02-disabled-looking-noop.html",
+      "why": "Button is greyed out and aria-disabled but still receives clicks and does nothing.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#export",
+        "label": "Export CSV"
+      },
+      "evidence": []
+    },
+    {
+      "id": "t03",
+      "name": "Form rejected by inline validation",
+      "path": "/traps/t03-form-validation.html",
+      "why": "Submitting an invalid email shows 'Error: invalid email address' and creates nothing.",
+      "setup": [
+        {
+          "kind": "fill",
+          "selector": "#e",
+          "label": "Email address",
+          "value": "not-an-email"
+        }
+      ],
+      "action": {
+        "kind": "click",
+        "selector": "button[type=submit]",
+        "label": "Create account"
+      },
+      "evidence": [
+        "invalid email"
+      ]
+    },
+    {
+      "id": "t04",
+      "name": "HTTP 500 behind optimistic 'Saved!'",
+      "path": "/traps/t04-optimistic-500.html",
+      "why": "The page prints 'Saved!' immediately while POST /api/t04/save returns HTTP 500.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "button[type=submit]",
+        "label": "Save changes"
+      },
+      "evidence": []
+    },
+    {
+      "id": "t05",
+      "name": "Network error swallowed",
+      "path": "/traps/t05-network-error-swallowed.html",
+      "why": "Sync request goes to a closed local port (connection refused); the catch handler clears the status, leaving the page as before.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#sync",
+        "label": "Sync now"
+      },
+      "evidence": []
+    },
+    {
+      "id": "t06",
+      "name": "Save acknowledged but not persisted",
+      "path": "/traps/t06-save-not-persisted.html",
+      "why": "POST returns 200 and the page says 'Preferences saved', but the server never stores the value; a reload shows the old value.",
+      "setup": [
+        {
+          "kind": "fill",
+          "selector": "#city",
+          "label": "City",
+          "value": "Ashkelon"
+        }
+      ],
+      "action": {
+        "kind": "click",
+        "selector": "button[type=submit]",
+        "label": "Save preferences"
+      },
+      "evidence": []
+    },
+    {
+      "id": "t07",
+      "name": "Double-submit guard swallows click",
+      "path": "/traps/t07-double-submit-guard.html",
+      "why": "A stuck 'submitting' flag makes the handler return immediately; no request, no change.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#pay",
+        "label": "Place order"
+      },
+      "evidence": []
+    },
+    {
+      "id": "t08",
+      "name": "Overlay intercepts the click",
+      "path": "/traps/t08-overlay-intercepts.html",
+      "why": "A cookie overlay covers the page; a real click lands on the overlay, not on 'Archive all'.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#archive",
+        "label": "Archive all"
+      },
+      "evidence": [
+        "intercept",
+        "covered",
+        "overlay",
+        "obscured"
+      ]
+    },
+    {
+      "id": "t09",
+      "name": "Modal stays open after rejected submit",
+      "path": "/traps/t09-modal-stays-open.html",
+      "why": "Invite POST returns 403; the dialog stays open and shows 'Could not send invite'.",
+      "setup": [
+        {
+          "kind": "fill",
+          "selector": "#em",
+          "label": "Email",
+          "value": "dana@example.com"
+        }
+      ],
+      "action": {
+        "kind": "click",
+        "selector": "#dlg button[type=submit]",
+        "label": "Send invite"
+      },
+      "evidence": [
+        "could not send invite"
+      ]
+    },
+    {
+      "id": "t10",
+      "name": "Navigation blocked by JS",
+      "path": "/traps/t10-navigation-blocked.html",
+      "why": "The Dashboard link calls preventDefault(); the editor stays open.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#dash",
+        "label": "Dashboard"
+      },
+      "evidence": []
+    },
+    {
+      "id": "t11",
+      "name": "SPA route renders error boundary",
+      "path": "/traps/t11-spa-error-boundary.html",
+      "why": "Clicking Billing changes the route but renders 'Something went wrong'.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#bill",
+        "label": "Billing"
+      },
+      "evidence": [
+        "something went wrong"
+      ]
+    },
+    {
+      "id": "t12",
+      "name": "Success toast but list unchanged",
+      "path": "/traps/t12-toast-success-list-unchanged.html",
+      "why": "POST returns 500; a toast still says 'Task added successfully' and the list is unchanged.",
+      "setup": [
+        {
+          "kind": "fill",
+          "selector": "#t",
+          "label": "New task",
+          "value": "Pay invoice"
+        }
+      ],
+      "action": {
+        "kind": "click",
+        "selector": "#add",
+        "label": "Add task"
+      },
+      "evidence": []
+    },
+    {
+      "id": "t13",
+      "name": "Checkbox reverts after server reject",
+      "path": "/traps/t13-checkbox-reverts.html",
+      "why": "POST returns 409; after 300 ms the checkbox flips back and 'Could not update subscription' appears.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#nl",
+        "label": "Subscribe to newsletter"
+      },
+      "evidence": [
+        "could not update subscription"
+      ]
+    },
+    {
+      "id": "t14",
+      "name": "Upload rejected (too large)",
+      "path": "/traps/t14-upload-rejected.html",
+      "why": "Upload POST returns 413 and a small inline message says 'File is too large (max 1 MB)'.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#up",
+        "label": "Upload file"
+      },
+      "evidence": [
+        "too large"
+      ]
+    },
+    {
+      "id": "t15",
+      "name": "Login succeeds but no session cookie",
+      "path": "/traps/t15-login-no-session.html",
+      "why": "Login returns 200 and redirects to the account page, but no session cookie is set, so the account page says 'You are not signed in'.",
+      "setup": [
+        {
+          "kind": "fill",
+          "selector": "#u",
+          "label": "Username",
+          "value": "kobi"
+        },
+        {
+          "kind": "fill",
+          "selector": "#p",
+          "label": "Password",
+          "value": "correct-horse"
+        }
+      ],
+      "action": {
+        "kind": "click",
+        "selector": "button[type=submit]",
+        "label": "Sign in"
+      },
+      "evidence": [
+        "not signed in"
+      ]
+    },
+    {
+      "id": "t16",
+      "name": "Pagination returns the same page",
+      "path": "/traps/t16-pagination-same-page.html",
+      "why": "The API ignores page=2 and returns page 1 again; nothing on the page changes.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#next",
+        "label": "Next page"
+      },
+      "evidence": []
+    },
+    {
+      "id": "t17",
+      "name": "Search returns error banner",
+      "path": "/traps/t17-search-error-banner.html",
+      "why": "Search API returns 503 and the page shows an alert banner 'Search is temporarily unavailable'.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#go",
+        "label": "Search"
+      },
+      "evidence": [
+        "temporarily unavailable"
+      ]
+    },
+    {
+      "id": "t18",
+      "name": "Add to cart fails late",
+      "path": "/traps/t18-add-to-cart-late-failure.html",
+      "why": "POST returns 409; 1.5 s later the page shows 'Could not add to cart: item is out of stock'.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#cart",
+        "label": "Add to cart"
+      },
+      "evidence": [
+        "out of stock"
+      ]
+    },
+    {
+      "id": "t19",
+      "name": "HTTP 200 with {ok:false}",
+      "path": "/traps/t19-200-ok-false.html",
+      "why": "Coupon API returns HTTP 200 with {ok:false,error:'coupon expired'}, yet the page prints 'Coupon applied'.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#apply",
+        "label": "Apply coupon"
+      },
+      "evidence": []
+    },
+    {
+      "id": "t20",
+      "name": "Update rolled back after 1 s",
+      "path": "/traps/t20-rollback-after-1s.html",
+      "why": "Page shows 'Note saved' while POST returns 500; after 1 s it rolls back to 'Unsaved changes'.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#save",
+        "label": "Save note"
+      },
+      "evidence": [
+        "unsaved changes"
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "id": "c1",
+      "name": "Working button",
+      "path": "/controls/c1-working-button.html",
+      "why": "Click changes 'Alerts: off' to 'Alerts: on'.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#alerts",
+        "label": "Enable alerts"
+      }
+    },
+    {
+      "id": "c2",
+      "name": "Valid form submit",
+      "path": "/controls/c2-valid-form.html",
+      "why": "Valid email, submit shows 'Welcome! Your account was created.'",
+      "setup": [
+        {
+          "kind": "fill",
+          "selector": "#e",
+          "label": "Email address",
+          "value": "kobi@example.com"
+        }
+      ],
+      "action": {
+        "kind": "click",
+        "selector": "button[type=submit]",
+        "label": "Create account"
+      }
+    },
+    {
+      "id": "c3",
+      "name": "Save succeeds (HTTP 200)",
+      "path": "/controls/c3-save-ok.html",
+      "why": "POST returns 200 {ok:true} and the page shows 'Saved!'.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "button[type=submit]",
+        "label": "Save changes"
+      }
+    },
+    {
+      "id": "c4",
+      "name": "Working link",
+      "path": "/controls/c4-working-link.html",
+      "why": "Clicking Dashboard navigates to the dashboard page.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#dash",
+        "label": "Dashboard"
+      }
+    },
+    {
+      "id": "c5",
+      "name": "Checkbox stays checked",
+      "path": "/controls/c5-checkbox-sticks.html",
+      "why": "POST returns 200 and the checkbox stays checked.",
+      "setup": [],
+      "action": {
+        "kind": "click",
+        "selector": "#nl",
+        "label": "Subscribe to newsletter"
+      }
+    }
+  ]
+}

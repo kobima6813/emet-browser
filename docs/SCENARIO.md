@@ -6,6 +6,7 @@ Exit code: `0` success, `1` the scenario failed (honestly reported), `2` bad usa
 ```
 emet run scenario.json [--engine auto|light|chromium] [--out FILE] [--compact]
                        [--var NAME=VALUE]... [--no-map] [--keep-html] [--confirm-failures never|auto|always]
+                       [--no-persist-check | --persist-check]
 emet run -             # scenario on stdin
 ```
 
@@ -16,7 +17,7 @@ emet run -             # scenario on stdin
 ```json
 {
   "name": "shop-search-price",
-  "url": "http://127.0.0.1:8765/shop/",
+  "url": "https://shop.example.org/",
   "options": { "step_timeout_ms": 5000 },
   "steps": [
     { "fill": { "target": { "label": "Search products" }, "value": "kettle" } },
@@ -29,6 +30,19 @@ emet run -             # scenario on stdin
 ```
 
 Every part except one of `url` / `steps` is optional. A scenario may be only a URL plus `extract`.
+
+### Initial engine selection
+
+When the first interaction is a click on a search launcher identified by its accessible name, text or label,
+`auto` can start in Chromium before visiting the page. This applies across sites. Prior reads such as
+`snapshot` are allowed. A search submitted after typing follows the usual engine-selection rules.
+The result includes `engine.selection_reason` when Chromium was selected up front. A failure after startup
+is final for that engine. Only a failed browser startup permits a fresh light run on this path.
+
+Explicit engine choices, JavaScript-disabled scenarios, `confirm_failures: "never"`, the restricted light
+stage of `emet-safe`, and interactive sessions keep their normal behavior. In light mode an older
+timer chain cannot by itself delay a stable new control. Action timers and actual pending writes remain
+part of verification.
 
 ### Steps
 
@@ -44,7 +58,8 @@ Long form `{"action": "click", "target": ...}` or shorthand `{"click": ...}`.
 | `select` | `target`, `value` (option text or value) | that option is selected afterwards |
 | `check`, `uncheck` | `target` | the box is in that state afterwards |
 | `press` | `key` (`Enter`, `Escape`, `Tab`, `ArrowDown`, …), optional `target` | something observable changed |
-| `hover`, `focus` | `target` | performed (hover has no CSS `:hover` effect in the light engine) |
+| `hover` | `target` | performed (hover has no CSS `:hover` effect in the light engine) |
+| `focus` | `target` | the target took focus, even if its handler immediately moved focus away |
 | `scroll` | `to`: `"bottom"` / `"top"`, or `target` | performed |
 | `submit` | `target` (a form or a field in it) | the form was submitted and the answer is not an error |
 | `wait` | `{"text": "…"}`, `{"target": …}`, `{"gone": "…"}`, `{"url_contains": "…"}`, `{"url_matches": "regex"}`, or `{"ms": 500}` | the condition became true before the timeout |
@@ -64,10 +79,83 @@ Options on a single step:
 |---|---|---|
 | `allow_page_errors` | false | do not fail the step when the page answers with an error message (see "What the page says" below) |
 | `allow_login_redirect` | false | accept an expected sign-in destination on `goto` or an element action |
-| `effect_timeout_ms` | 1500 | browser engine: how long to wait for a timer the page has pending before a click counts as dead |
+| `effect_timeout_ms` | 2300 | Chromium observation window for scheduled action effects, including reversals. It can finish early when no relevant work is scheduled |
+| `settle_timeout_ms` | 8000 | Real-time cap on a single wait for the action to become quiet |
 | `busy_timeout_ms` | 6000 | how long to wait for the outcome while the page shows that it is working ("Processing…", a spinner) and has work scheduled. Virtual time in the light engine |
+| `persist` | inherit | `false` skips save verification for this step. Use `true` to request a check or an object to specify evidence. |
 
-### Action outcomes in 0.4.0
+### Save verification
+
+Both engines automatically check save-like actions, including form submissions, settings changes and Save, Apply or Update buttons. Emet can check a POST that returns to the editor, a new list or table row, or a field on the original record. It reads the page independently without reloading the working tab or repeating the write. A mismatch must persist through the confirmation window before it fails the step. Automatic verification has a five-second budget. A shorter step timeout can leave the result inconclusive.
+
+To opt out, set `"options": {"persist_check": false}` in the scenario or pass `--no-persist-check` to `emet run` or `emet workflow run`. The CLI setting overrides the scenario. `--persist-check` still enables checks explicitly. A step's `persist` takes precedence over both.
+
+For example, this step asks emet to find specific text on a fresh visit and treats an inconclusive read as a failure.
+
+```json
+{ "click": "#apply", "persist": { "text": "Weekly digest", "required": true } }
+```
+
+Read `step.persistence.persisted` for the result. A match gives `true`, a confirmed mismatch gives `false`, and an unsafe or inconclusive comparison gives `null` with an explanation in `step.persistence.note`. With `--diff`, use `step.persisted` and `step.persistence_note`. If the check times out after a mismatch, `step.verified` becomes false and `step.persistence.suspected_loss` is true (`step.suspected_loss` with `--diff`). A disabled check adds no persistence fields. See [save verification](SESSION-FEATURES.md#checking-persistence) for details and limits.
+
+### Action outcomes
+
+A clock that was already running can tick during a click. The map and extraction results show its current
+reading, but a tick alone cannot confirm the click. The light engine advances virtual time for work scheduled
+by the action. Use an explicit `wait` to follow a timer that was started earlier.
+
+The usual `success`, `failure`, `steps` and `result` fields stay in place. A verified failure means emet saw evidence of rejection or reversal. For an unresolved action, the step has `status: "failed"`, `verified: false` and a reason. A required failed step makes `success` false. An explicit `optional` step keeps its usual semantics.
+
+| Reason | Evidence |
+|---|---|
+| `request_failed` | A failed request or a 2xx write reply that reports failure in its JSON envelope. Inspect `signals.request_errors` and `effect.requests` when present. |
+| `write_not_persisted` | The action appeared to succeed, but a fresh read confirmed the expected change was missing. |
+| `persistence_unverified` | A required persistence check could not establish the outcome. |
+| `optimistic_rollback` | A confirmation disappeared and the same region returned to an earlier state, an unsaved status reappeared, or a separate value changed during a write and reverted. `signals.rollback` gives the confirmation and the restored text or a description of the field reversal. |
+| `page_reported_error` | The page explicitly refused the action. The message takes precedence over a generic timeout or unfinished request. Pending requests can still appear in `signals.pending_requests`. |
+| `outcome_unverified` | An action timed out, a new busy indicator remained, an action request was unfinished or a declared JSON write reply could not be inspected. Look for `signals.still_busy`, `signals.pending_requests` or `signals.unchecked_responses`. Check for a receipt before retrying. |
+| `frame_inaccessible` | The engine cannot reach the embedded control or the browser prevented the operation. The reason message gives the available detail. |
+
+The JSON check covers writes through fetch, XHR and document submissions. It inspects up to 256 KiB of a response, including JSON returned as ordinary text when parseable. Top-level `ok: false`, `success: false`, a nonempty `error` and nonempty GraphQL `errors` arrays (including partial results) are negative evidence. Empty errors and nested data fields can be legitimate. The network evidence records the indicator without copying JSON values. An unreadable, malformed or oversized declared JSON body leaves verification incomplete. HTTP 204 and 205 need no body. When a successful response ends with zero bytes, emet can check persistence even if the response labels itself as JSON. The empty body by itself gives no persistence verdict.
+
+Chromium can defer the completion event when a page leaves a `Cache-Control: no-store` fetch body unread. For eligible writes, emet reads a bounded copy so the browser can report completion. The page can still read its own response. HTTP 200 alone cannot confirm a partial or stalled transfer.
+
+During the action observation window, emet checks whether a value changed and returned to its original state while a confirmation came and went. It samples up to 48 visible editors alongside DOM mutations, excluding passwords. It reports a field reversal without copying the intermediate value into the rollback evidence. A disappearing confirmation by itself does not establish a reversal.
+
+A POST can be a read or filter. A negative `status` such as `"failed"` counts as a rejection when it stands alone or appears only with diagnostic fields such as a message, code or null result. With a record or collection, it can describe the returned data. For example, `{"status":"failed","jobs":[]}` is a valid filter response. Adding `"ok":false` still fails that request.
+
+A top-level `"status":"error"` indicates a rejection even with partial values such as `{"status":"error","items":[1,2]}`. An explicit success flag or an identified domain record can disambiguate the status. A collection of identified records without a diagnostic message can also describe a valid filter result. Explicit error fields and false success flags still take priority.
+
+For `open` or `goto`, emet checks that the destination loaded and inspects its content. A document with readable text or controls can open with a warning when background activity outlasts the idle wait. A loading-only screen, a stalled main navigation, an empty document or a block page still fails. Opening a page verifies access to it. It makes no claim about completion of incidental requests. Writes during load still prevent automatic replay, and explicit JSON rejections still count.
+
+In Chromium, a first quiet interval can occur before a scheduled render. On a direct open, emet watches an initial loading screen or an empty scripted application for further DOM updates within the available navigation and settling budgets. This wait does not restart when the page changes. If a slow application provides its own readiness signal, use a `wait` or `expect` on that element.
+
+A Chromium network failure such as a redirect loop, DNS failure or refused connection produces
+`page.state.kind: "error"`. The state includes the cause. Browser-generated error documents have an empty map.
+
+When the main document is complete and rendered but an asset delays the window's load event, Chromium can return the page with a warning after `settle_timeout_ms` from `DOMContentLoaded`. The remaining resources can continue loading in the background. The navigation deadline still applies.
+
+Element actions, including those that navigate, retain strict verification. A request already in flight when the action starts is outside its observation window. An unfinished action request still prevents success, even after it ages out of the idle wait.
+
+On a continuously changing page, a click can be verified before the whole document goes quiet. For a search button, emet looks for a newly visible search editor. For a launcher with `aria-controls`, it checks the named region for a newly visible interactive control. The same control must be usable on successive observations and in the final check. Hidden, disabled, inert or read-only fields do not qualify. The check does not click, type into or focus the new control.
+
+For example, `{"click":{"role":"button","name":"חיפוש"}}` can yield `status: "ok"` and `verified: true` with `settle.settled: false` and a warning while a news ticker updates. If `effect.control_ref` is `67`, look for `@67` in the page map. The result verifies that the control opened. To check a later search result, use a separate expectation.
+
+An in-page action can succeed with a warning when a recognized background request stalls or fails. Emet checks the request method, resource type and endpoint path along with the observed effect of the action.
+
+* A click can reveal a field or open a dialog while an event collector awaits a reply. This includes visibility events, batch logs and trace uploads. A search field may replace its launcher without increasing the total control count. A logging request alone cannot verify the click.
+* If a fetch or XHR POST to a recognized event collector or internal metrics route fails before receiving a response or answers HTTP 404, emet looks for independent evidence of the intended UI effect. A newly usable control, a dialog opening, a toggle changing state or the expected text in the live editor can qualify. A launcher must reveal its associated control. Text churn alone cannot confirm the action. Other HTTP errors, interrupted responses, explicit cancellations, redirected writes and form submissions do not qualify for this exception. Other failed action requests still fail the step.
+* During `fill` and `type` in a search or autocomplete field, a suggestion GET such as `/search/title` can remain open. Emet reads the live editor after the page updates and checks the full expected value, including any prefix preserved by `type`. This verifies the text entry only. To require specific suggestions, add a `wait` or `expect` step for those results. A click, Enter key or GET redirected from a write does not qualify for this typing rule.
+
+Chromium checks short timers scheduled on focus and first input before sending the next key. If the page replaces the search field, typing continues in a compatible editor. An ambiguous replacement or a missing part of the requested value can still produce `value_rejected`.
+
+The step records requests in `effect.requests` and identifies pending or failed background calls in `signals.background_requests`. A warning preserves the transport error. Unknown pending action requests, an unfinished write response body or a new persistent spinner still prevent success. Any write, including telemetry, prevents automatic replay.
+
+Busy checks compare visible indicators before and after an action. Existing spinners and old background requests alone do not count against a new click. A disappearing success toast alone does not establish rollback. The observation window is finite. Use a specific `expect` on a receipt or saved value when possible.
+
+Chromium maps accessible frames, including nested cross-origin and sandboxed frames, with distinct `@N` references. Use normal targets and extraction queries. In `auto` mode a safe run can switch to Chromium to obtain the map or reach an embedded target. If a prior write prevents replay, start the workflow in Chromium. Frame restrictions on scripts and form submissions still apply.
+
+### Existing action checks
 
 * A page reporting active maintenance or a service outage can fail with `error_page` even on
   HTTP 200. The page state has `kind: "error"` and `reason: "service_unavailable"`. This can also
@@ -78,6 +166,14 @@ Options on a single step:
   rendered in place. Opening a login form deliberately and signing out remain possible.
   Use `allow_login_redirect: true` on a step that should open a login page. This does not suppress
   a separate error such as an incorrect password.
+* The same holds for a write the page makes in the background. A fetch or XMLHttpRequest with a
+  state-changing method that is redirected to a sign-in address, or answered with a sign-in form, a
+  client-rendered sign-in page or a notice that the session has ended (HTTP 200, `text/html`), fails with
+  `login_required`, whatever the page wrote into its own status line meanwhile; `signals.sign_in_response` names
+  the request. A reply is a sign-in page when it has a password field or says it is one, *and* that is all it
+  is: it calls itself a sign-in page, comes from a sign-in address, or says little besides the form. An empty
+  answer, JSON, a fragment of HTML that confirms the write, and a redirect to a record or to an ordinary page are
+  good answers. The step option above and controls that sign in or out on purpose are exempt, as before.
 * A forward or submit action that sends a form to an earlier step fails with `workflow_regressed`.
   The check uses visible progress indicators and prior panels in the same origin. Intentional
   navigation back, editing and explicit resets are excluded. Use an `expect` for the actual
@@ -88,10 +184,9 @@ Options on a single step:
   `value_rejected`. The original action is never restarted to repair a transfer.
 * Native text input in a readable child frame returns `frame_input_unsupported` in light mode.
   Auto mode can switch to Chromium before sending input. The light engine still checks hidden,
-  disabled and read-only controls. Cross-origin frames remain opaque.
+  disabled and read-only controls. Cross-origin and sandboxed frames are opaque to the light engine.
 * `safe_to_replay` tracks writes made while loading or waiting as well as writes during actions.
-  A write prevents automatic replay, even when `confirm_failures` is `always`. As in previous
-  versions, the replay policy assumes GET, HEAD and OPTIONS are safe on the site.
+  A detected save can prevent automatic replay even when no network write was observed. A persistence failure is final even when `confirm_failures` is `always`. Automatic replay assumes GET, HEAD and OPTIONS are safe on the site.
 
 ### What the page says after an action
 
@@ -117,9 +212,9 @@ list, a larger block of new content, text the scenario typed itself. Those cases
 `signals.possible_page_errors`, and the step carries a warning that says why.
 
 The rules can miss unfamiliar wording. Long pages, ambiguous instructions and multiple outcomes
-are particularly difficult. Use `expect` to verify a specific receipt. See [local checks](../ROUND4.he.md).
+are particularly difficult. Use `expect` to verify a specific receipt.
 
-### Covered elements (0.2.0)
+### Covered elements
 
 The browser engine asks the layout which element is under the click. The light engine has no layout. It works
 out from the style sheets whether a positioned layer can lie over the element:
@@ -181,6 +276,11 @@ Page conditions: `url_contains`, `url_matches`, `title_contains`, `text`, `no_te
 | `engine` | `auto` | `light`, `chromium`, or `auto` (see below) |
 | `confirm_failures` | `auto` | `never`, `auto`, `always`: double-check a failure of the light engine in Chromium |
 | `step_timeout_ms` | 15000 | time limit for one step |
+| `load_budget_ms` | 3000 in light, remaining settling time in Chromium | virtual timer budget during light loads, or maximum time to observe a delayed initial render in Chromium |
+| `action_budget_ms` | 2300 | action timer window, virtual time in light and real time in Chromium |
+| `settle_timeout_ms` | 8000 | real-time limit per settling pass |
+| `busy_timeout_ms` | 6000 | extra wait for work associated with a new busy indicator |
+| `long_request_ms` | 4000 | age after which a request may stop holding open the idle wait. Unfinished action requests still block success |
 | `nav_timeout_ms` | 30000 | time limit for the answer to a navigation |
 | `timeout_ms` | 120000 | time limit for the whole scenario |
 | `map` | `full` | `full`, `interactive` (controls only), `none` |
@@ -192,17 +292,27 @@ Page conditions: `url_contains`, `url_matches`, `title_contains`, `text`, `no_te
 | `allow_file` | false | allow `file:` URLs in `goto` |
 | `continue_on_failure` | false | run the remaining steps after a failed step |
 | `user_agent`, `viewport`, `proxy` | | overrides |
+| `output` | full | `diff`: every step with what changed on the page and the verdict on the action, no page map |
+| `diff_lines` | 24 | lines per list in the diff output |
+| `persist_check` | automatic | check saves when safe. Set to `false` to opt out |
+| `persist_required` | false | fail the step with `persistence_unverified` if a persistence check is inconclusive |
+| `require_verified` | false | stop at a step whose effect could not be verified (`step_not_verified`); a workflow replay sets it |
+| `cdp`, `cdp_tab`, `cdp_allow_remote` | | work in a browser that is already running |
+
+See [diffs, persistence, attached tabs and replay](SESSION-FEATURES.md).
 
 ### Engine modes
 
 * `light`: the built-in engine (Node + jsdom). Fast and small. No layout, no Web Workers, no canvas drawing.
 * `chromium`: a local Chrome / Chromium driven over its debugging pipe. Full browser.
 * `auto` (default): light first. The scenario is run again in Chromium when
-  * the light engine reports that it could not render the page faithfully, or
+  * the light engine reports that it could not render the page faithfully,
+  * the site returns a block page or browser challenge (`blocked_page`), or
   * the light run failed in a way that could be the engine's fault (element not found, click without effect, wait
     that never ended, value not accepted, …).
-  A failure the server or the page spelled out (HTTP error, block page, login redirect, validation message,
-  disabled control) is the same in any engine and is not run twice.
+
+  Other HTTP errors, login redirects, validation messages and disabled controls normally keep their original verdict.
+  Use `confirm_failures: "never"` to disable automatic replay.
   The second run happens **only if the first one sent no state-changing request** (anything other than GET /
   HEAD / OPTIONS), so a form is never submitted twice. When it is skipped for that reason the result says so in
   `warnings`.
@@ -211,7 +321,7 @@ Page conditions: `url_contains`, `url_matches`, `title_contains`, `text`, `no_te
 
 ```jsonc
 {
-  "tool": "emet", "version": "0.4.0", "scenario": "shop-search-price",
+  "tool": "emet", "version": "1.0.3", "scenario": "shop-search-price",
   "success": true,                 // every step done, extraction found, expectations hold, final page is a real page
   "failure": null,                 // or { "step": 2, "action": "click", "status": "no_effect", "code": "...", "message": "..." }
   "result": { "price": "$64.00" }, // extracted values by name
@@ -242,13 +352,12 @@ Page conditions: `url_contains`, `url_matches`, `title_contains`, `text`, `no_te
   "memory": { "rss_mb": 118, "heap_used_mb": 49, "peak_rss_mb": 121 },   // with Chromium: browser_pss_mb, browser_peak_pss_mb, controller_rss_mb, processes
   "network": { "requests": 9, "bytes": 48211, "blocked": 0 },
   "warnings": [],
-  "safe_to_replay": true           // false once a state-changing request was sent
+  "safe_to_replay": true           // false after a detected save or a state-changing request
 }
 ```
 
-`map_tokens_est` / `html_tokens_est` are estimates (see `src/tokens.js`; measured error in
-`bench/results/token-estimate.json`). Memory is what the process itself reports; the benchmark harness measures
-memory from outside instead.
+
+Token counts are estimates. Memory values come from the running processes.
 
 ### Step records
 
@@ -283,11 +392,12 @@ Statuses:
 * `ok`: the action was performed **and** its effect was observed.
 * `no_effect`: performed, and nothing observable changed.
 * `blocked`: could not be performed. Codes: `not_found`, `not_visible`, `disabled`, `obscured`, `read_only`,
-  `option_not_found`, `ambiguous_target`, `stale_reference`, `frame_input_unsupported`, …
-* `failed`: performed, and the page or server answered with a failure. Codes: `http_error`, `error_page`,
+  `option_not_found`, `ambiguous_target`, `stale_reference`, `frame_input_unsupported`, `frame_inaccessible`, …
+* `failed`: the action failed or the outcome could not be verified. Codes: `http_error`, `error_page`,
   `blocked_page`, `login_required`, `workflow_regressed`, `consent_wall`, `validation_blocked`, `page_reported_error`,
-  `request_failed`, `handler_error`, `value_rejected`, `state_not_changed`, `timeout`, `expectation_failed`,
-  `empty_page`, `blocked_navigation`, …
+  `request_failed`, `optimistic_rollback`, `outcome_unverified`, `handler_error`, `value_rejected`, `state_not_changed`, `timeout`, `expectation_failed`,
+  `empty_page`, `blocked_navigation`, …; `write_not_persisted`, `persistence_unverified`, `workflow_drift`, `step_not_verified`,
+  `browser_not_attached` (see [SESSION-FEATURES.md](SESSION-FEATURES.md)).
 
 ## 3. The page map
 
@@ -312,4 +422,4 @@ target in the next step.
 
 * links: `[text](@N → hint)`; controls: `@N role "name" = "value" (states)`; select options in `[A | B | C]`
 * headings `#`, landmarks `[nav "x"]` `[main]`, dialogs `[dialog "x" modal] … [/dialog]`, frames `[frame "x"] … [/frame]`
-* hidden content is left out; content in shadow roots (open and closed) and same-origin frames is included
+* hidden content is left out; content in shadow roots (open and closed) and accessible frames is included

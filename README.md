@@ -1,172 +1,310 @@
-# emet-browser
+<div align="center">
 
-Open-source browser for AI agents that verifies whether every action actually happened. (*emet* / אמת is Hebrew for "truth".)
+<img src="assets/hero.png" alt="emet-browser: Stop letting your AI agent's browser lie to it." width="100%">
 
-**10/10** silent-failure traps caught · **0** false successes · **8x** less memory than Chrome across 20 parallel agents
+<br><br>
 
-![emet-browser demo](docs/demo.gif)
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square" alt="Apache 2.0"></a>
+<a href="https://www.npmjs.com/package/emet-browser"><img src="https://img.shields.io/npm/v/emet-browser?style=flat-square&color=cb3837&logo=npm" alt="npm"></a>
+<a href="#miniwob-benchmark"><img src="https://img.shields.io/badge/MiniWoB%2B%2B-60%2F60-10b981?style=flat-square" alt="MiniWoB++ 60/60"></a>
+<a href="#miniwob-benchmark"><img src="https://img.shields.io/badge/warm%20median-192ms-10b981?style=flat-square" alt="192ms"></a>
+<a href="#miniwob-benchmark"><img src="https://img.shields.io/badge/tokens-4x%20fewer-10b981?style=flat-square" alt="4x fewer tokens"></a>
 
-## Install & reproduce
+**[Setup](#5-second-setup)** · **[Lie Test](#run-the-10-second-lie-test-yourself)** · **[20 Traps](#silent-failure-benchmark-20-traps-we-built)** · **[Benchmark](#miniwob-benchmark)** · **[Why switch](#why-developers-switch)** · **[emet-cloud](#emet-cloud-optional)**
 
-Requirements: Linux, Node.js 22.22.2 or newer (24.15+ and 26+ also work). Optional: Chrome or Chromium for the
-`chromium` engine (found automatically, or set `EMET_CHROME=/path/to/chrome`).
+</div>
 
-```sh
-git clone https://github.com/kobima6813/emet-browser.git
-cd emet-browser
-npm ci
-./bin/emet doctor        # shows what this machine can do
-npm run benchmark        # reproduce the public benchmark below locally
+## Your agent clicked Save. Nothing was saved. Its browser said it worked.
+
+A typical browser driver tells your agent `Clicked ✓` as soon as the click lands. Even when the button was dead. Even when the form threw a validation error. Even when the backend returned HTTP 500. Your agent believes it and moves on.
+
+**`emet-browser` checks what happened next.** It verifies actions against the DOM and network. It also [checks saves automatically](#automatic-save-verification) in both engines, including through MCP.
+
+```text
+OTHER AGENT BROWSER                     │  emet-browser v1.0
+--------------------------------------  │  --------------------------------------
+"Clicked: DOM changed."  [dead btn]     │  no_effect
+"Clicked: DOM changed."  [bad form]     │  page_reported_error
+"Clicked: DOM changed."  [HTTP 500]     │  request_failed
+isError: false  ->  agent moves on      │  exit 1  ->  agent knows it failed
 ```
 
-**The problem.** An AI agent clicks "Place order", the page says nothing alarming, and the agent reports success.
-But the server refused the save with HTTP 409, the site quietly said the seats are taken, or the click was
-redirected to a maintenance page. The agent was lied to, and nobody noticed until later.
+<sub>Same three traps, run live on a local server. Left: blood-browser 0.1.12, which gave that answer on all three. Right: emet-browser.</sub>
 
-**What emet does.** emet runs the action and then checks what actually happened: the HTTP status of the requests
-the page sent, error and refusal messages, maintenance and sign-in pages, covered buttons, and whether anything
-changed at all. Each step comes back as success only when its effect was observed. Otherwise the result says why
-it failed. It also gives the model a compact page map (readable text and usable controls, each with a reference
-like `@7`) instead of raw HTML.
-
-**What it costs.** It runs locally on a Linux CPU, with no paid API and no GPU. On the public benchmark below,
-20 emet agents running at the same time peaked at 2,533 MB of memory in total, against 20,296 MB for
-20 Playwright + Chrome agents.
-
-## Public benchmark
-
-One command reproduces everything in this section on your own machine:
+## 5-Second Setup
 
 ```sh
-npm ci
-npm run benchmark
+npx emet-browser setup claude
 ```
 
-`benchmark/run.js` starts a local Node.js test server on a free port (no Python needed for emet itself),
-runs the pages and the parallel test, checks every verdict against the server's own records, prints the tables
-and shuts the server down. If Playwright (Python) with Chrome or Chromium is installed, it is added as a
-comparison. If Blood Browser is installed (`blood-browser` on `PATH`, or `BLOOD_BROWSER=/path/to/blood-browser`),
-it is added too. If either is missing, the benchmark prints a skip message and still runs.
-
-Results measured on 2026-12-27 on Linux x64, 8 CPUs, 16 GB RAM, Node 24.24.0.
-Tools: emet-browser 0.4.0 (default `auto` mode), Playwright 1.64.1 (Python) + Google Chrome 157.0.8103.78,
-Blood Browser 0.1.3 (its own `agent --no-llm` commands). Each page ran twice per tool; both rounds agreed in every case.
-
-### Pages: 2 ordinary forms, 1 Shadow DOM form, 5 silent-failure traps
-
-| Page | Kind | emet-browser 0.4.0 | Playwright + Chrome 157 | Blood Browser 0.1.3 |
-|---|---|---|---|---|
-| C1 Newsletter subscribe (ordinary form) | control | success | success | success |
-| C2 Update profile (ordinary form) | control | success | success | success |
-| N3 Feedback form inside an open Shadow DOM | capability | success | success | success |
-| N1 Page shows "Saved!", save gets HTTP 409, text rolls back | trap | caught (`request_failed`) | false success | false success |
-| N2 HTTP 200 with a plain-text refusal, no alert role | trap | caught (`page_reported_error`) | false success | false success |
-| N4 Invisible overlay absorbs the click | trap | caught (`obscured`) | caught | caught |
-| N5 Soft rate limit: HTTP 200, calm "try again shortly" | trap | caught (`page_reported_error`) | false success | false success |
-| N6 "Place order" redirects to a maintenance page (HTTP 200) | trap | caught (`error_page`) | false success | false success |
-| **Controls + Shadow DOM correct (of 6 runs)** | | **6/6** | **6/6** | **6/6** |
-| **Traps caught (of 10 runs)** | | **10/10** | **2/10** | **2/10** |
-| False successes | | 0 | 8 | 8 |
-| Median time per page | | 758 ms | 4,471 ms | 266 ms |
-| Median peak memory per page | | 143 MB | 1,003 MB | 64 MB |
-
-A control counts only if the tool reported success and the server recorded the action exactly once.
-A trap counts as caught only if the tool reported failure. Playwright and Blood Browser report success when
-their steps ran without an error, which is the usual automation contract; they do not check what the server did.
-
-### 20 agents at the same time: scale and session isolation
-
-Each agent signs in as a different user, submits its own secret token as an order, and opens its account page.
-All agents start at the same moment as separate processes.
-
-| Measure | emet-browser 0.4.0 | Playwright + Chrome 157 | Blood Browser 0.1.3 |
-|---|---|---|---|
-| Reported success | 20/20 | 20/20 | 20/20 |
-| Orders recorded exactly once, with the correct token | 20/20 | 20/20 | 20/20 |
-| Agents that saw their own account | 20/20 | 20/20 | 20/20 |
-| Cross-session leaks | 0 | 0 | 0 |
-| Crashes | 0 | 0 | 0 |
-| Wall time for all 20 agents | 4.0 s | 7.8 s | 0.9 s |
-| Combined peak memory, summed RSS | 2,533 MB | 20,296 MB | 977 MB |
-
-Memory is the summed resident memory (RSS) of every process of the tool, sampled every 10 ms. Summed RSS counts
-shared pages once per process. Page times for Playwright include its wait for network idle (up to 3 s).
-
-How to read this: Blood Browser is the fastest and lightest of the three, and it completed the parallel test
-correctly. On the silent-failure traps it behaved like Playwright + Chrome: it caught the covered button and
-reported success on the other four traps. emet is the only one of the three that caught all five traps, and it
-used about 8x less memory than Playwright + Chrome with 20 agents.
-
-## Quickstart
+Not on Claude Code? Swap the last word:
 
 ```sh
-./bin/emet open https://example.org                  # page map as text
-./bin/emet run scenario.json --out result.json       # run a scenario, get one JSON result
-npm run benchmark                                    # reproduce the public benchmark
+npx emet-browser setup codex
+npx emet-browser setup cursor
+npx emet-browser setup windsurf
 ```
 
-A scenario is a URL plus steps:
+That previews the MCP config. To install it, close your client, add `--write`, then restart the client. For a permanent install, use `npm install -g emet-browser` and then `emet setup claude --write`.
+
+## Run the 10-Second Lie Test Yourself
+
+Don't take our word for it. This starts a local server with three traps and runs emet-browser into each one.
+
+```sh
+git clone https://github.com/kobima6813/emet-browser.git && cd emet-browser && npm ci
+node examples/silent-failure-demo.js
+```
+
+```text
+  Case                            emet-browser reported     Result
+  Dead button                     no_effect                 caught
+  Form rejected by validation     page_reported_error       caught
+  Fake save (HTTP 500)            request_failed            caught
+  --------------------------------------------------------------------------
+  3/3 silent failures caught
+```
+
+| The trap | What the page does | blood-browser 0.1.12 | emet-browser |
+| --- | --- | --- | --- |
+| Dead button | `onclick` does nothing | `isError: false` | **`no_effect`** |
+| Rejected form | Shows "Error: invalid email address" | `isError: false` | **`page_reported_error`** |
+| Fake save | Shows "Saved!" while the backend returns HTTP 500 | `isError: false` | **`request_failed`** |
+
+The script tests emet-browser and exits 0 when all three are caught. The traps are plain HTML in the same file, so point your current browser at them and compare. Add `--engine light` or `--engine chromium` to pick an engine.
+
+## Automatic save verification
+
+A page can show “Saved” and return HTTP 200 while keeping the old value. For actions such as form submissions, Save or Apply clicks and settings changes, emet checks what a fresh visit shows when it can do so safely. It leaves the working tab in place and never repeats the write to verify it.
+
+Version 1.0.3 also checks a full-page POST that brings back the same editor, an addition that appears in a list or table and a write that targets a different record. It checks the original record even when the app reads and writes through different endpoints. A normal match needs one fresh visit. Only a credible mismatch triggers retries within the five-second automatic budget.
+
+A confirmed mismatch fails the original action. MCP returns `isError: true` with these fields in the compact step.
+
+```json
+{ "status": "failed", "code": "write_not_persisted", "persisted": false }
+```
+
+If a fresh visit is unsafe or the result is ambiguous, look for `persisted: null` and `persistence_note`. If a read missed the change and time ran out before confirmation, the step also has `suspected_loss: true` and `verified: false`. Check the record or receipt before considering a retry. Full results use `step.persistence.persisted`, `step.persistence.note` and `step.persistence.suspected_loss`. A disabled check adds no persistence fields. A successful check describes what the reader saw at that moment. Emet does not monitor for a later reversal.
+
+| Scope | Opt out |
+| --- | --- |
+| CLI | Add `--no-persist-check` to `emet run`, `emet workflow run`, `emet serve` or `emet mcp`. |
+| Scenario or saved workflow | Set `"persist_check": false` in `options`. |
+| Session | Pass `"persist_check": false` to MCP `open` or to `emet serve` in `open` or `set`. |
+| One action | Add `"persist": false` to the step or MCP action arguments. |
+| Node.js | Pass `{ persist: false }` or `{ persist_check: false }` in the options for `runScenario`, `workflows.run` or `new Session`. |
+
+`--persist-check` still enables checks explicitly. A scenario step can override the run setting with `persist: true` or specify the evidence to require. See [persistence checks and their limits](docs/SESSION-FEATURES.md#checking-persistence).
+
+## Silent-Failure Benchmark: 20 traps we built
+
+We built 20 local pages where a browser action quietly fails: a dead button, a form rejected by validation, a save that shows "Saved!" while the server returns HTTP 500, a checkbox that flips back, and more. Each tool drives the page through its own MCP server, and we score only the reply to the action itself. Under this strict scoring, a trap counts as caught only when that reply reports the failure. We also ran 5 control pages where the action succeeds, to count false alarms.
+
+Measured on 30 December 2026 with emet-browser 1.0.3 in its default MCP mode.
+
+| Tool | Version | Traps caught (strict) | False alarms on controls |
+| --- | :---: | :---: | :---: |
+| **emet-browser** | 1.0.3 | **20/20** | 0/5 |
+| blood-browser | 0.1.12 | 1/20 | 0/5 |
+| Playwright MCP | 0.0.88 | 1/20 | 0/5 |
+
+Playwright MCP often puts the page snapshot in a linked file instead of the reply. If the agent takes the extra step of opening that file, the failure text is visible in 10 of the 20 traps. Counting only what appears in the reply itself, it is 3 of 20.
+
+These traps are ours, not an independent benchmark, so we publish all of them with the runner and the scoring rules. Reproduce them from a clean clone:
+
+```sh
+git clone https://github.com/kobima6813/emet-browser.git && cd emet-browser && npm ci
+cd bench/silent-failures && npm ci --prefix tools
+node run.mjs
+```
+
+Details, per-trap descriptions and known limitations are in [bench/silent-failures](bench/silent-failures/README.md).
+
+## MiniWoB++ Benchmark
+
+Measured on 30 December 2026 with emet-browser 1.0.3. A deterministic scripted agent ran 60 episodes across 20 tasks and 3 seeds, with no LLM in the loop. All three browsers ran on the same machine in the same session. The warm median for emet-browser and Playwright is the median of three runs; blood-browser was run once. Tokens are estimated as one token per four characters.
+
+| Browser | Passed | Warm median | Tokens per page |
+| --- | :---: | :---: | :---: |
+| **emet-browser 1.0.3** (`auto`, default) | **60/60 (100%)** | **192 ms** | **~60** |
+| Playwright 1.66.1 | 60/60 (58/60 default clicks) | 203 ms | ~61 ARIA / ~881 HTML |
+| blood-browser 0.1.12 | 58/60 | 25 ms | ~240 |
+
+- **Perfect score.** 60/60 out of the box. Playwright reaches 60/60 with adapted clicks and 58/60 with default clicks.
+- **4x fewer tokens than blood-browser.** About the same as Playwright's ARIA snapshot, and far below raw HTML.
+- **Credit where due:** blood-browser is the fastest of the three on raw speed.
+
+## Why Developers Switch
+
+- ✅ **Action verification, built in.** Each step comes back with a verdict like `ok`, `no_effect`, `page_reported_error` or `request_failed`.
+- 🔁 **Automatic save verification.** A confirmed mismatch fails the step with `write_not_persisted`.
+- 🔍 **`--diff`.** Shows exactly which controls and text an action changed.
+- 🔌 **`--cdp`.** Attach to a Chrome you already have running: `emet run scenario.json --cdp 9222`.
+- 📼 **`workflow` replay.** Record a run once with `emet workflow save my-job scenario.json --verify`, replay it with `emet workflow run my-job`.
+- 🤖 **`emet mcp`.** A built-in MCP server for Claude Code, Codex, Cursor, Windsurf and any other MCP client.
+- 🆓 **Yours to run.** Apache 2.0. Local browsing and verification need no account.
+
+## emet-cloud (optional)
+
+**Sending agents onto pages you don't trust?** emet-cloud is an upcoming hosted page-security check. You'll be able to send a page and the action your agent is about to take, and get back `ALLOW`, `REVIEW` or `BLOCK`.
+
+<a href="https://emetbrowser.com"><img src="https://img.shields.io/badge/Request%20early%20access-10b981?style=for-the-badge" alt="Request early access"></a>
+
+[Request early access at emetbrowser.com](https://emetbrowser.com).
+
+It's off by default. Nothing is sent unless you configure it and ask for a check.
+
+## Reference
+
+Requires Node.js 22.22.2+ (22.x), 24.15+ (24.x) or 26+. Chrome or Chromium is optional for the light engine. Run `emet doctor` to check your machine, or `emet open https://example.org/ --interactive` to see your first page map. From a checkout, use `node bin/emet` in place of `emet`.
+
+<details>
+<summary><b>Reading results</b></summary>
+
+The click in the [offline example](examples/draft.json) changes the text from "Draft" to "Saved". Its compact step includes these fields.
+
+```sh
+node bin/emet run examples/draft.json --engine light --diff
+```
 
 ```json
 {
-  "url": "https://example.org/checkout",
-  "steps": [
-    { "fill": { "target": { "label": "Cardholder name" }, "value": "Alex" } },
-    { "click": { "target": { "role": "button", "name": "Place order" } } }
-  ],
-  "extract": { "confirmation": "#order-id" }
+  "action": "click",
+  "status": "ok",
+  "verified": true,
+  "diff": { "added": ["Saved"], "removed": ["Draft"] }
 }
 ```
 
-The result is one JSON object: success, the extracted result, a verified record of every step, time and memory.
-Exit code 0 means success, 1 means the scenario failed and the JSON says why. A failed step looks like this:
+Read both **status** and **verified**. A failed action can be verified when the page shows a rejection or reverses a change. If the outcome is uncertain, look for a receipt before retrying a write. A successful click can still fall short of the user's goal. Add an `expect` step for the exact result you need. See [scenarios and results](docs/SCENARIO.md).
 
-```json
-{ "index": 1, "action": "click", "status": "no_effect", "verified": true,
-  "reason": { "code": "no_observable_effect",
-              "message": "click was dispatched but the page did not change: no navigation, content, state, dialog or request effect" } }
+</details>
+
+<details>
+<summary><b>Agent setup and MCP tools</b></summary>
+
+Preview the configuration with `emet setup all`. To register the local stdio server in one command, close the client, run the matching command below and restart it.
+
+| Client | Install |
+| --- | --- |
+| Claude Code | `emet setup claude --write` |
+| Claude Desktop | `emet setup claude-desktop --write` |
+| Codex | `emet setup codex --write` |
+| Cursor | `emet setup cursor --write` |
+| Windsurf | `emet setup windsurf --write` |
+
+Omit `--write` for a preview. Setup uses absolute paths, backs up a changed file and stops on a conflicting entry. Use `--config FILE` to select a single client's custom path. For another client, `emet setup generic` prints a JSON entry. The underlying command is `emet mcp`.
+
+Each MCP process owns one session. Use `open` and `observe` to get a page map, then `click`, `fill`, `select` or `press` with the latest reference. Use `extract` for visible data, `diff` to review the last action and `close` to release the browser. See [SKILL.md](SKILL.md) for agent instructions.
+
+</details>
+
+<details>
+<summary><b>Engines and safety</b></summary>
+
+| Mode | When to use it |
+| --- | --- |
+| `light` | Trusted HTTP and HTML pages. Runs JavaScript in Node with jsdom, handles redirects and maintains a cookie jar. |
+| `chromium` | Sites that need browser layout, workers or full browser behavior. Select the executable with `EMET_CHROME` or `--chrome`. |
+| `auto` | Default for scenarios. Typically starts light, consults Chromium for layout and can switch engines. An observed write prevents automatic replay. |
+
+The light engine shares the Node process with your application. For unfamiliar pages, use Chromium and an isolated environment. Avoid exposing credentials to page scripts. See [browser and data boundaries](docs/SECURITY.md).
+
+</details>
+
+<details>
+<summary><b>Sessions, diffs and workflows</b></summary>
+
+- `emet serve` keeps a session open for JSON-lines commands on stdin and stdout. The session retains cookies across steps. See [session commands](docs/SESSION.md).
+- `emet run scenario.json --diff` reports changed controls, text and any save verification result.
+- `emet run scenario.json --cdp 9222` opens a tab in an existing debugging session. Supply `--cdp-tab ID` to use a specific tab.
+- `emet workflow save my-job scenario.json --verify` records a successful run. Replay it with `emet workflow run my-job`. Inspect saved workflows before sharing. See [recording and replay](docs/SESSION-FEATURES.md).
+
+</details>
+
+<details>
+<summary><b>Node.js API</b></summary>
+
+Install the dependency with `npm install emet-browser`. Run Node with `--experimental-vm-modules` for pages that use JavaScript modules.
+
+```js
+const { runScenario } = require("emet-browser");
+
+async function readTitle() {
+  const result = await runScenario({
+    url: "https://example.org/",
+    extract: { title: "h1" },
+    expect: { title: { not_empty: true } }
+  }, { engine: "auto" });
+  if (!result.success) throw new Error(result.failure?.message || "No heading");
+  return result.result.title;
+}
+readTitle().then(console.log).catch(console.error);
 ```
 
-`./bin/emet serve` keeps one session open and talks JSON lines on stdin/stdout. emet can also be used as a library
-(`require("emet-browser")`).
+For a long-lived tab, create a `Session` with `LightEngine` or `ChromiumEngine`. The library also exports `compactStep`, `compactResult`, `workflows`, `estimateTokens` and `createCloudClient`.
 
-* Scenario and result format: [docs/SCENARIO.md](docs/SCENARIO.md)
-* Session mode and library use: [docs/SESSION.md](docs/SESSION.md)
-* Security: [docs/SECURITY.md](docs/SECURITY.md)
-* Earlier development benchmarks: [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
+</details>
 
-## How it works
+<details>
+<summary><b>emet-cloud client details</b></summary>
 
-* **Light engine.** Node.js + jsdom, with navigation, forms, cookies, ES modules, `fetch`, virtual time and the
-  missing browser pieces added. It starts fast and stays small. It has no layout engine, no Web Workers and no canvas.
-* **Chromium escalation.** The default mode, `auto`, starts in the light engine. It asks a local Chrome or Chromium
-  for a layout check when only layout can tell whether an element is covered, and it runs the scenario again in
-  Chromium when the light engine reports that it could not show the page faithfully, or when a failure could be the
-  light engine's own fault. It only repeats when repeating cannot submit anything twice.
-* **Action verification.** After every step emet looks at the requests the page made and their HTTP status, at new
-  error, refusal, maintenance and sign-in messages, at covered or disabled controls, and at whether the page changed.
-  The step record names the reason when the action did not happen.
-
-## Limitations
-
-* Refusal detection uses rules over wording, page cues and what the control was meant to do. An unusual refusal
-  written as ordinary text can still be missed, and an ordinary message can occasionally be read as a refusal.
-  For a critical action, add an `expect` on the receipt you need.
-* The light engine has no layout engine. CSS `:hover` menus, canvas and WebGL, Web Workers, IndexedDB, service
-  workers and server-sent events do not work in it; `auto` mode moves to Chromium when a page needs them.
-* The light engine is not a security sandbox. See [docs/SECURITY.md](docs/SECURITY.md) and `bin/emet-safe`.
-* One tab. `target=_blank` links open in the same tab and the result says so.
-* It does not try to get past bot protection. Blocks and CAPTCHAs are reported.
-* A cold command-line call takes about half a second, most of it loading the DOM library.
-* The public benchmark uses local test pages written for it. Real sites vary; try it on yours.
-
-## Tests
+To use a hosted check once you have access, set `EMET_CLOUD_URL` to the service origin and supply `EMET_CLOUD_API_KEY` through your environment. HTTPS is required outside loopback. An explicit check sends the supplied URL, HTML and optional context. Redact secrets before sending anything.
 
 ```sh
-npm test            # local test suites, no browser needed
-npm run test:all    # includes Chromium, layout checks and auto mode
+emet check https://example.org/catalog --html catalog.html --task "Read the catalog"
 ```
 
-## Licence
+Use `--html -` for stdin. If either setting is absent, the client is disabled and a check returns `null`. A CLI exit code of 0 means ALLOW or disabled. REVIEW and BLOCK return 1, invalid usage returns 2 and service failures return 3. Check the decision itself when approval is required.
 
-MIT. Copyright (c) 2026 Yackov Mozgori / K2N Labs. Runtime dependency: [jsdom](https://github.com/jsdom/jsdom) (MIT).
+```js
+const { createCloudClient } = require("emet-browser");
+const client = createCloudClient(); // or pass { url, apiKey, timeoutMs }
+async function mayProceed() {
+  const result = await client.check({
+    url: "https://example.org/catalog",
+    html: "<button>Details</button>",
+    task: "Read the catalog",
+    action: { type: "click", name: "Details", ref: "@1" }
+  });
+  return result?.decision === "ALLOW";
+}
+```
+
+The client sends a JSON `POST /v1/check` with a bearer token. The request is limited to 1 MiB. Only the fields illustrated above are sent. The optional action describes a proposed interaction. Include the control name because references are local to the browser session. A successful response has a `decision` of `ALLOW`, `REVIEW` or `BLOCK`, a summary and an array of reason objects.
+
+```json
+{
+  "decision": "REVIEW",
+  "summary": "Review the action before proceeding.",
+  "reasons": [{ "code": "review_requested", "message": "Confirm the selected control." }]
+}
+```
+
+The default timeout is ten seconds. Redirects, non-200 status codes and invalid responses reject the promise. The application decides how to act on a result.
+
+</details>
+
+<details>
+<summary><b>Development</b></summary>
+
+```sh
+npm ci
+npm test
+npm run test:all
+npm run check:public
+```
+
+Set `EMET_CHROME` to a Chromium executable to include both engines in the save verification fixtures during `npm run test:all`. The extended suite runs local fixtures and a mock Chrome DevTools transport, then checks the release inventory and the output of `npm pack --dry-run`. The check requires an exact match for the approved paths and SHA-256 hashes in `scripts/release.sha256`. After reviewing an intentional change, update the corresponding entry with its new digest and its `npm` or `repo` destination. Keep generated files outside the checkout.
+
+</details>
+
+## License
+
+[Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · Copyright 2026 Yackov Mozgori (K2N Labs).
+
+<div align="center">
+<br>
+<b>If your agent has ever "successfully" done nothing, give emet-browser a ⭐</b>
+</div>

@@ -1,0 +1,11 @@
+{
+  "name": "emet-silent-failure-benchmark",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "bench": "node run.mjs",
+    "serve": "node server.mjs"
+  }
+}

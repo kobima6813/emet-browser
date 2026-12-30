@@ -346,9 +346,6 @@ function perform(window, registry, kind, el, args) {
     case "hover":
       hover(window, el);
       return { performed: true };
-    case "focus":
-      el.focus();
-      return { performed: true, focused: window.document.activeElement === el };
     case "blur":
       if (typeof el.blur === "function") el.blur();
       return { performed: true };

@@ -1,0 +1,9 @@
+{
+  "url": "data:text/html,<title>Draft</title><label>Title<input></label><button onclick=\"document.querySelector('p').textContent='Saved'\">Save</button><p>Draft</p>",
+  "steps": [
+    { "fill": { "target": "label=Title", "value": "Notes" } },
+    { "click": "role=button[name=Save]" },
+    { "expect": { "text": "Saved" } }
+  ],
+  "extract": { "status": "p" }
+}

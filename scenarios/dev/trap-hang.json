@@ -1,8 +1,0 @@
-{
-  "name": "trap-hang",
-  "url": "{{BASE}}/trap/hang",
-  "options": {
-    "step_timeout_ms": 5000,
-    "nav_timeout_ms": 2500
-  }
-}

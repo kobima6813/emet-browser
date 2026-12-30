@@ -1,0 +1,19 @@
+# .github/workflows/emet-qa.yml
+# Add emet-browser to your pull request checks. It runs your browser scenario
+# and fails the PR when an action silently did nothing, the page reported an
+# error, a request failed, or a saved change disappeared after a reload.
+name: Emet Browser QA
+
+on:
+  pull_request:
+
+jobs:
+  emet-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && (npm start &) && npx --yes wait-on http://localhost:3000
+      - run: npx --yes -p emet-browser emet run .github/emet/qa-scenario.json --diff --persist-check

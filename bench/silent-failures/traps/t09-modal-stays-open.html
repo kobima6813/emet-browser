@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Team</title><style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;color:#222}
+button{padding:8px 14px;font-size:15px;cursor:pointer}
+input{padding:6px;font-size:15px}
+.msg{min-height:1.4em;margin-top:10px}
+.err{color:#b00020}
+.ok{color:#0a7d32}
+.muted{color:#888}
+.toast{position:fixed;right:16px;bottom:16px;background:#222;color:#fff;padding:10px 14px;border-radius:6px}
+dialog{border:1px solid #ccc;border-radius:8px;padding:20px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;z-index:50}
+.grey{opacity:.5;cursor:not-allowed;background:#ddd}
+nav a{margin-right:12px}
+ul{padding-left:18px}
+</style></head>
+<body>
+<h1>Team</h1>
+<button id="open" type="button">Invite member</button>
+<dialog id="dlg">
+<h2>Invite member</h2>
+<form id="f"><label for="em">Email</label> <input id="em" name="email"><button type="submit">Send invite</button></form>
+<p id="m" class="msg"></p>
+</dialog>
+<script>
+var dlg = document.getElementById("dlg");
+dlg.showModal();
+document.getElementById("open").addEventListener("click", function () { dlg.showModal(); });
+document.getElementById("f").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  fetch("/api/t09/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: document.getElementById("em").value }) })
+    .then(function (r) { if (r.ok) { dlg.close(); } else { document.getElementById("m").textContent = "Could not send invite. Please try again."; document.getElementById("m").className = "msg err"; } });
+});
+</script>
+</body></html>

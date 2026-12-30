@@ -1,4 +1,5 @@
 "use strict";
+// Exercise purchase and sign-in outcomes on a loopback fixture.
 // node test/maintenance.test.js [--chromium]
 const assert = require("node:assert/strict");
 const http = require("node:http");

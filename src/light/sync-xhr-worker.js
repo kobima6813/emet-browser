@@ -34,8 +34,15 @@ const agentOpts = { connect: { timeout: 15000 }, headersTimeout: 30000, bodyTime
 const envProxy = Boolean(process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy);
 const base = cfg.proxy ? new undici.ProxyAgent({ uri: cfg.proxy, ...agentOpts }) : envProxy ? new undici.EnvHttpProxyAgent(agentOpts) : new undici.Agent(agentOpts);
 const block = Array.isArray(cfg.block) ? cfg.block : [];
-const guard = (dispatch) => (opts, handler) => {
+// The main thread is blocked until the worker returns. Enforce same-origin
+// redirects here so a worker cannot forward a request to another site.
+let authorizedOrigin;
+const restrictRedirects = (dispatch) => (opts, handler) => {
   const url = (opts.opaque && opts.opaque.url) || String(opts.origin || "") + String(opts.path || "");
+  if (!authorizedOrigin || URL.parse(url)?.origin !== authorizedOrigin) {
+    queueMicrotask(() => handler.onResponseError?.(null, new Error("cross-origin synchronous redirect denied")));
+    return false;
+  }
   if (block.some((p) => url.includes(p))) {
     queueMicrotask(() => handler.onResponseError?.(null, new Error("blocked (tracker/ads list)")));
     return false;
@@ -50,7 +57,7 @@ function windowFor(userAgent) {
   if (!entry) {
     if (windows.size >= 4) windows.clear();
     const jar = new CookieJar();
-    const dom = new JSDOM("", { cookieJar: jar, resources: { userAgent: userAgent || undefined, dispatcher: base, interceptors: [guard, redirectCookies] } });
+    const dom = new JSDOM("", { cookieJar: jar, resources: { userAgent: userAgent || undefined, dispatcher: base, interceptors: [restrictRedirects, redirectCookies, patches.decodeHttpErrors] } });
     entry = { dom, jar };
     windows.set(userAgent, entry);
   }
@@ -111,6 +118,7 @@ parentPort.on("message", ({ sharedBuffer, responsePort, config }) => {
     const record = patches.whatwgURL.parseURL(String(config.url || ""));
     const scheme = record ? record.scheme : "";
     if (scheme !== "http" && scheme !== "https" && scheme !== "data") throw new Error(`a synchronous request to a ${scheme || "non-web"}: URL is not allowed`);
+    authorizedOrigin = URL.parse(String(config.url))?.origin;
     xhr.addEventListener("loadend", done, false);
     xhr.send(xhrImpl._body);
   } catch (error) {

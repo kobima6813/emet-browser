@@ -19,6 +19,14 @@ const { redirectCookies } = require("./redirect-cookies");
 const { ModuleLoader } = require("./modules");
 const polyfills = require("./page-polyfills");
 const agentLib = require("../inpage/agent");
+// Compile the two immutable library programs once. Each invocation still
+// creates fresh functions and state in the new window's own VM context.
+const polyfillScript = new vm.Script(polyfills.source, { filename: "emet:page-polyfills" });
+const agentScript = new vm.Script(agentLib.source, { filename: "emet:agent" });
+const readerScript = new vm.Script(require("../inpage/readback").source, { filename: "emet:readback" });
+const jsonResponse = require("../json-response");
+const { telemetryEndpoint, pendingBackground, backgroundGraceMs } = require("../outcome");
+const { withTimeout } = require("../timeout");
 const input = require("./input");
 const memory = require("./memory");
 
@@ -45,6 +53,35 @@ function headerValue(headers, name) {
   const v = headers ? headers[name] : undefined;
   return Array.isArray(v) ? v.join(", ") : v === undefined ? "" : String(v);
 }
+
+// jsdom does not apply Content-Security-Policy itself. Honor an explicit
+// prohibition on script elements, including the HTTP fallback directives.
+// Other CSP directives require a full browser.
+function disallowScripts(header) {
+  return String(header || "").toLowerCase().split(",").some(value => {
+    const directives = value.split(";").map(d => d.trim().split(/\s+/));
+    for (const name of ["script-src-elem", "script-src", "default-src"]) {
+      const rule = directives.find(parts => parts[0] === name);
+      if (rule) return rule.length === 2 && rule[1] === "'none'";
+    }
+    return false;
+  });
+}
+
+// Keep the single-chunk case zero-copy. For a stream grow one bounded buffer
+// rather than holding every network allocation alive until the body ends.
+function appendReply(reply, chunk, total) {
+  if (!reply.length) return chunk;
+  if (reply.length < total) {
+    const capacity = Math.min(jsonResponse.MAX_JSON_BYTES, Math.max(1024, total, reply.length * 2));
+    const next = Buffer.allocUnsafe(capacity);
+    next.set(reply);
+    reply = next;
+  }
+  reply.set(chunk, total - chunk.length);
+  return reply;
+}
+
 function stripFragment(url) {
   const i = url.indexOf("#");
   return i === -1 ? url : url.slice(0, i);
@@ -54,7 +91,10 @@ function stripFragment(url) {
 // the page scheduled, must be recorded as a page error — never allowed to take the host process down.
 // Errors of the embedding application are NOT ours to swallow: those keep Node's normal behaviour.
 const liveEngines = new Set();
-let guardsInstalled = false;
+// A fetch abandoned by navigation can reject on a later event-loop turn.
+// Its error belongs to the discarded document, never to the new one.
+const discardedFetchErrors = new WeakSet();
+let handlersInstalled = false;
 const OUR_ROOTS = [require("node:path").join(__dirname, "..", "..") + require("node:path").sep, patches.jsdomRoot + require("node:path").sep];
 function fromPageOrEngine(err) {
   if (!(err instanceof Error)) return true; // a value from a page realm (pages may reject with anything)
@@ -64,11 +104,12 @@ function fromPageOrEngine(err) {
     (f) => /\b(https?|data|blob|about|emet):\S/.test(f) || /evalmachine|node_modules[\\/](jsdom|undici|parse5|tough-cookie|whatwg-url|ws)[\\/]/.test(f) || OUR_ROOTS.some((r) => f.includes(r)),
   );
 }
-function installProcessGuards() {
-  if (guardsInstalled) return;
-  guardsInstalled = true;
+function installErrorHandlers() {
+  if (handlersInstalled) return;
+  handlersInstalled = true;
   const record = (kind, event) => {
     const handler = (err) => {
+      if (discardedFetchErrors.has(err)) return;
       if (fromPageOrEngine(err)) {
         // A page's own late failure (a request of a page that is already closed is refused, a promise nobody
         // awaits is rejected) must not end the process of whoever uses the engine as a library.
@@ -79,7 +120,7 @@ function installProcessGuards() {
         if (process.env.EMET_DEBUG) process.stderr.write(`[emet] ${kind}: ${(err && err.stack) || err}\n`);
         return;
       }
-      // not a page error: behave as if this guard was not installed
+      // Leave non-page errors to the embedding application.
       if (process.listenerCount(event) > 1) return; // the application has its own handler
       process.stderr.write(`${(err && err.stack) || err}\n`);
       process.exit(1);
@@ -98,7 +139,10 @@ class LightPage {
     this.window = null;
     this.api = null; // in-page agent library
     this.registry = null;
-    this.scheduler = new Scheduler({ onError: (e) => this._scriptError(e, "timer") });
+    this.scheduler = new Scheduler({
+      onError: (e) => this._scriptError(e, "timer"),
+      onTimer: (timer, now) => this._runTimer(timer, now),
+    });
     this.status = 0;
     this.requestedURL = "";
     this.method = "GET";
@@ -130,11 +174,31 @@ class LightPage {
     }
   }
 
-  netPending(maxAgeMs) {
+  _mutations(records, background = false) {
+    if (!records.length || this.disposed) return;
+    this.mutationSeq += records.length;
+    if (this.recording) this.api.captureChanges(records, this.transient, background);
+  }
+
+  _runTimer(timer, now) {
+    // Even when we do not advance a countdown, it may tick in real time.
+    // Separate its mutations from those already queued by the action.
+    if (!this.recording || timer.root > this.actionTimerMark || (!timer.period && !timer.depth)) return timer.fn(now);
+    const observer = this.observer;
+    this._mutations(observer.takeRecords());
+    try {
+      return timer.fn(now);
+    } finally {
+      this._mutations(observer.takeRecords(), true);
+    }
+  }
+
+  netPending(maxAgeMs, since = 0, backgroundUntil = Infinity, typeahead = false) {
     let n = 0;
     const now = performance.now();
     for (const rec of this.engine.netOpen) {
-      if (rec.page !== this.id || rec.upgrade) continue;
+      if (rec.page !== this.id || rec.upgrade || rec.seq <= since) continue;
+      if (now >= backgroundUntil && pendingBackground(rec, typeahead)) continue;
       if (maxAgeMs && now - rec.t0 > maxAgeMs) continue; // long-lived request (long-poll, stream): do not wait for it
       n++;
     }
@@ -144,6 +208,10 @@ class LightPage {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.recording = false;
+    this.disconnectObserver?.();
+    this.disconnectObserver = null;
+    this.observer = null;
     try {
       this.engine._saveStorage(this);
     } catch {
@@ -151,10 +219,16 @@ class LightPage {
     }
     this.scheduler.dispose();
     try {
-      if (this.window) this.window.close();
+      this.closeWindow?.();
     } catch {
       /* already closed */
     }
+    this.closeWindow = null;
+    this.modules?.cache.clear();
+    this.modules = null;
+    this.docImpl = null;
+    this.transient = [];
+    this.pendingNav = null;
     this.api = null;
     this.registry = null;
     this.window = null;
@@ -168,7 +242,7 @@ class LightEngine {
     this.options = {
       navTimeoutMs: 30000,
       loadBudgetMs: 3000, // virtual ms a page may fast-forward through its own timers while loading
-      actionBudgetMs: 1500, // same, after each action
+      actionBudgetMs: 2300, // same, after each action
       settleTimeoutMs: 8000, // real-time cap for one settle
       longRequestMs: 4000, // requests pending longer than this stop holding back quiescence
       maxDocumentBytes: 30 * 1024 * 1024,
@@ -181,7 +255,8 @@ class LightEngine {
     this.userAgent =
       this.options.userAgent ||
       `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) jsdom/${jsdom ? require("jsdom/package.json").version : ""} ${DEFAULT_UA_SUFFIX}`;
-    this.cookieJar = new CookieJar();
+    // options.cookieJar: a jar handed in by the caller (the read-only twin of a session, see peek())
+    this.cookieJar = this.options.cookieJar || new CookieJar();
     this.storage = new Map(); // origin -> { local: [[k,v]], session: [[k,v]] }
     this.page = null;
     this.pageSeq = 0;
@@ -193,7 +268,7 @@ class LightEngine {
     this.historyIndex = -1;
     this.closed = false;
     this.stats = { navigations: 0, requests: 0, bytes: 0, blocked: 0, virtualMs: 0 };
-    installProcessGuards();
+    installErrorHandlers();
     liveEngines.add(this);
 
     const agentOpts = { connect: { timeout: 15000 }, headersTimeout: 30000, bodyTimeout: 30000, keepAliveTimeout: 4000 };
@@ -205,13 +280,16 @@ class LightEngine {
         : new undici.Agent(agentOpts);
     this.blockList = this.options.blockTrackers ? DEFAULT_BLOCK.concat(this.options.block || []) : this.options.block || [];
     this.interceptors = [redirectCookies, this._netInterceptor()];
+    // Unlike jsdom's resource dispatcher, these dispatchers have no built-in
+    // decoder. Decode once, before inspection, for documents and fetch alike.
+    const decode = undici.interceptors.decompress({ preserveHeaders: true, skipErrorResponses: false });
     patches.configureSyncNetwork({ proxy: this.options.proxy || null, block: this.blockList }); // for synchronous XMLHttpRequest
     // Used for top-level document requests (pages get their own JSDOMDispatcher over the same base + interceptors).
     this.docDispatcher = new JSDOMDispatcher({
       baseDispatcher: this.baseDispatcher,
       cookieJar: this.cookieJar,
       userAgent: this.userAgent,
-      userInterceptors: [...this.interceptors, undici.interceptors.decompress({ preserveHeaders: true })],
+      userInterceptors: [...this.interceptors, decode],
     });
     // Local files are read only through this second dispatcher, and only for requests the engine itself has
     // cleared (see _request). The ordinary dispatcher, and every page's own dispatcher, refuse file: URLs.
@@ -219,7 +297,7 @@ class LightEngine {
       baseDispatcher: this.baseDispatcher,
       cookieJar: this.cookieJar,
       userAgent: this.userAgent,
-      userInterceptors: [...this.interceptors, undici.interceptors.decompress({ preserveHeaders: true })],
+      userInterceptors: [...this.interceptors, decode],
     });
     patches.allowFileFor(this.fileDispatcher, true);
   }
@@ -232,8 +310,9 @@ class LightEngine {
   // ------------------------------------------------------------------ logging
   _log(channel, entry) {
     // A write can start during load, a wait, a failed input, or even teardown. Keep this
-    // independent of per-action log windows and of the bounded log's eviction policy.
+    // independent of per-action windows and eviction from the bounded log.
     entry.seq = ++this.seq;
+    if (channel === "net" && telemetryEndpoint(entry)) entry.telemetry = true;
     if (channel === "net" && !/^(GET|HEAD|OPTIONS)$/i.test(entry.method)) {
       this.sentNonGet = true;
       this.lastWriteSeq = entry.seq;
@@ -275,9 +354,17 @@ class LightEngine {
         ms: 0,
         endSeq: 0,
       });
+      if (opaque.emetWrite && opaque.emetWrite !== url) rec.redirected = true;
+      if (opaque.emetWrite && rec.method === "GET") rec.redirectedWrite = true;
       engine.stats.requests++;
+      // The dispatcher gives us decompressed chunks before forwarding them to
+      // the original consumer (including XHR). Retain only a bounded reply.
+      let reply = null;
+      let kept = 0; // bytes of the reply that were retained
       const finish = (error) => {
         if (rec.done) return;
+        if (reply && !error) jsonResponse.inspectBody(rec, reply.subarray(0, kept));
+        reply = null;
         rec.done = true;
         rec.ms = Math.round(performance.now() - rec.t0);
         rec.endSeq = ++engine.seq;
@@ -286,10 +373,12 @@ class LightEngine {
         engine.redirectBodies.delete(rec);
         engine.stats.bytes += rec.bytes;
       };
-      const scheme = url.slice(0, url.indexOf(":")).toLowerCase();
-      const docScheme = page && page.window ? page.window.location.protocol : "";
       let refuse = null;
       if (kind !== "document" && engine.blockList.some((p) => url.includes(p))) refuse = "blocked (tracker/ads list)";
+      // A GET that upgrades to a socket can carry writes after the handshake.
+      else if (engine.options.readOnly && (rec.upgrade || !/^(GET|HEAD|OPTIONS)$/i.test(rec.method))) refuse = "refused during read-only check";
+      else if (engine.options.readOnly && ((kind === "document" && engine.stats.requests > 1) || /^(iframe|frame)$/.test(kind)))
+        refuse = "extra navigation during read-only check";
       else if (opaque.emetSameOrigin && opts.origin !== opaque.emetSameOrigin) refuse = "a same-origin request redirected to another origin";
       else if ((kind === "iframe" || kind === "frame") && element) {
         // jsdom has no wall between a page and the frames inside it: the embedding page could read a frame
@@ -314,6 +403,16 @@ class LightEngine {
         queueMicrotask(() => handler.onResponseError?.(null, new Error(refuse)));
         return false;
       }
+      // RFC 6761 reserves .invalid for negative answers. Some proxies just
+      // close the tunnel for these names, losing the actual DNS failure.
+      // Handle it here on every hop, without a separate local DNS lookup.
+      const hostname = URL.parse(opts.origin)?.hostname;
+      if (hostname && /(?:^|\.)invalid\.?$/i.test(hostname)) {
+        const error = Object.assign(new Error("DNS lookup failed for " + hostname + " (ENOTFOUND)"), { code: "ENOTFOUND", hostname });
+        finish(error);
+        queueMicrotask(() => handler.onResponseError?.(null, error));
+        return false;
+      }
       engine.netOpen.add(rec);
       return dispatch(opts, {
         onRequestStart: (controller, context) => handler.onRequestStart?.(controller, context),
@@ -325,11 +424,24 @@ class LightEngine {
         onResponseStart: (controller, statusCode, headers, statusMessage) => {
           rec.status = statusCode;
           rec.contentType = headerValue(headers, "content-type");
+          if (jsonResponse.wantsBody(rec)) reply = Buffer.alloc(0);
           if (statusCode >= 300 && statusCode < 400 && headers.location) engine.redirectBodies.set(rec, controller);
           return handler.onResponseStart?.(controller, statusCode, headers, statusMessage);
         },
         onResponseData: (controller, chunk) => {
           rec.bytes += chunk.length;
+          if (reply) {
+            if (rec.bytes > jsonResponse.MAX_JSON_BYTES) {
+              // A page of HTML is only looked at for a sign-in form: its top is enough, the rest is not kept.
+              if (!jsonResponse.htmlReply(rec)) {
+                reply = null;
+                jsonResponse.unchecked(rec, "JSON response exceeds the inspection limit");
+              }
+            } else if (chunk.length) {
+              reply = appendReply(reply, chunk, rec.bytes);
+              kept = rec.bytes;
+            }
+          }
           return handler.onResponseData?.(controller, chunk);
         },
         onResponseEnd: (controller, trailers) => {
@@ -337,6 +449,7 @@ class LightEngine {
           return handler.onResponseEnd?.(controller, trailers);
         },
         onResponseError: (controller, error) => {
+          if (controller?.aborted || error?.name === "AbortError") rec.canceled = true;
           finish(error || "network error");
           return handler.onResponseError?.(controller, error);
         },
@@ -404,7 +517,10 @@ class LightEngine {
       const opaqueAnswer = { status: 0, statusText: "", headers: [], url: "", redirected: false, body: new Uint8Array(0), type: "opaque" };
       let res;
       try {
-        res = await this._request({ url: req.url, method, headers, body: req.body, signal: ac.signal, kind: "fetch", opaque, localFile: this._pageMayReadFiles(page) });
+        // Like jsdom's native XHR, abort page requests when the document is
+        // destroyed. A stalled stream must not retain the old VM and DOM.
+        const signal = AbortSignal.any([ac.signal, page.docImpl._fetchSignal]);
+        res = await this._request({ url: req.url, method, headers, body: req.body, signal, kind: "fetch", opaque, localFile: this._pageMayReadFiles(page) });
       } catch (e) {
         // no-cors: the request was sent, the page just may not look at the answer
         if (mode === "no-cors" && /Cross origin|Credentials forbidden/i.test(String(e && e.message))) return opaqueAnswer;
@@ -472,6 +588,8 @@ class LightEngine {
   // ------------------------------------------------------------------ document creation
   _beforeParse(page, window) {
     page.window = window;
+    // Capture the original teardown before a page can replace window.close.
+    page.closeWindow = window.close.bind(window);
     const engine = this;
     if (window._settings && window._settings.dispatcher) {
       patches.allowFileFor(window._settings.dispatcher, this._pageMayReadFiles(page), {
@@ -490,7 +608,7 @@ class LightEngine {
               const res = await engine._request({
                 url,
                 headers: { Referer: stripFragment(referrer || page.url), Accept: "*/*" },
-                signal: window.document._fetchSignal,
+                signal: page.docImpl._fetchSignal,
                 kind: "module",
                 opaque: { emetPage: page.id },
                 localFile: engine._pageMayReadFiles(page),
@@ -505,6 +623,8 @@ class LightEngine {
         : null;
     page.modules = modules;
     setHooks(window, {
+      blocksScriptElements: page.blocksScriptElements,
+      onSkippedFrame: () => { page.skippedFrame = true; },
       onNavigate: (req) => {
         if (page.disposed) return;
         if (req.external) {
@@ -517,13 +637,19 @@ class LightEngine {
       modules,
       // synchronous XMLHttpRequest: same block list, same log as every other request (see patches.js)
       onSyncXHR: ({ method, url }) => {
+        if (engine.options.readOnly && !/^(GET|HEAD|OPTIONS)$/.test(method))
+          return { refuse: "read-only verifier" };
         if (engine.blockList.some((p) => url.includes(p))) return { refuse: "blocked (tracker/ads list)" };
         const rec = engine._log("net", { page: page.id, kind: "xhr", sync: true, method, url, status: 0, bytes: 0, error: null, done: false, upgrade: false, t0: performance.now(), ms: 0, endSeq: 0 });
         engine.stats.requests++;
         return {
-          done: (status, error) => {
+          done: (status, error, contentType, bytes) => {
             rec.status = status;
             rec.error = error;
+            rec.contentType = contentType;
+            rec.bytes = bytes?.byteLength || 0;
+            engine.stats.bytes += rec.bytes;
+            if (!error && jsonResponse.wantsBody(rec)) jsonResponse.inspectBody(rec, bytes);
             rec.done = true;
             rec.ms = Math.round(performance.now() - rec.t0);
             rec.endSeq = engine.seq;
@@ -548,15 +674,30 @@ class LightEngine {
       stubsUsed: page.stubsUsed,
       domVersion: () => docImpl._version,
       timeOffset: () => page.scheduler.offset,
-      timerAdd: (fn, delay, repeat, kind) => page.scheduler.add(fn, delay, { repeat, kind }),
+      timerAdd: (fn, delay, repeat, kind) => {
+        // A clock that has just rendered its initial reading already has
+        // something to show. Its recurring refresh should not consume a
+        // second of the page's time merely to get through the first settle.
+        let ticker = false;
+        if (repeat && page.observer && page.api) {
+          const records = page.observer.takeRecords();
+          ticker = Boolean(records.length && page.api.clockInitialized(records.at(-1)));
+          page._mutations(records);
+        }
+        return page.scheduler.add(fn, delay, { repeat, kind, ticker });
+      },
       timerClear: (id) => page.scheduler.clear(id),
       fetch: (req) => engine._hostFetch(page, req),
+      fetchFailure: (error) => {
+        if (page.disposed) discardedFetchErrors.add(error);
+        return error;
+      },
       dialog: (kind, message, dflt) => {
-        const policy = engine.options.dialogs;
+        const dialogs = engine.options.dialogs;
         let result;
         if (kind === "alert") result = undefined;
-        else if (kind === "confirm") result = policy !== "dismiss";
-        else result = policy === "dismiss" ? null : engine.options.promptText !== null ? engine.options.promptText : dflt;
+        else if (kind === "confirm") result = dialogs !== "dismiss";
+        else result = dialogs === "dismiss" ? null : engine.options.promptText !== null ? engine.options.promptText : dflt;
         engine._log("dialogs", { page: page.id, kind, message: String(message).slice(0, 2000), response: result === undefined ? null : result });
         return result;
       },
@@ -585,28 +726,16 @@ class LightEngine {
         CountQueuingStrategy: globalThis.CountQueuingStrategy,
       },
     };
-    page.registry = vm.runInContext(polyfills.source, window, { filename: "emet:page-polyfills" })(window, host);
+    page.registry = polyfillScript.runInContext(window)(window, host);
     this._seedStorage(window);
 
     // DOM change bookkeeping (drives quiescence detection and "what did this action change?")
-    const mo = new window.MutationObserver((records) => {
-      page.mutationSeq += records.length;
-      if (!page.recording) return;
-      for (const r of records) {
-        if (page.transient.length >= 60) break;
-        if (r.type === "childList") {
-          for (const n of r.addedNodes) {
-            const text = (n.nodeType === 3 ? n.data : n.nodeType === 1 && !/^(SCRIPT|STYLE|TEMPLATE)$/.test(n.nodeName) ? n.textContent : "") || "";
-            const t = text.replace(/\s+/g, " ").trim();
-            if (t) page.transient.push({ node: n, text: t.slice(0, 200) });
-          }
-        } else if (r.type === "characterData") {
-          const t = String(r.target.data || "").replace(/\s+/g, " ").trim();
-          if (t) page.transient.push({ node: r.target, text: t.slice(0, 200), data: true });
-        }
-      }
-    });
-    mo.observe(window.document, { subtree: true, childList: true, attributes: true, characterData: true });
+    const mo = new window.MutationObserver((records) => page._mutations(records));
+    page.observer = mo;
+    page.disconnectObserver = mo.disconnect.bind(mo);
+    const observe = (root) => mo.observe(root, { subtree: true, childList: true, attributes: true, characterData: true, characterDataOldValue: true });
+    observe(window.document);
+    page.registry.observeShadow = observe;
     window.addEventListener(
       "invalid",
       (e) => {
@@ -620,15 +749,19 @@ class LightEngine {
       },
       true,
     );
-    window.document.addEventListener("DOMContentLoaded", () => page.registry && page.registry.nameForms && page.registry.nameForms());
+    window.document.addEventListener("DOMContentLoaded", () => {
+      page.domReady = true;
+      page.registry?.nameForms?.();
+    });
     window.addEventListener("load", () => {
       page.loaded = true;
     });
 
-    page.api = vm.runInContext(agentLib.source, window, { filename: "emet:agent" })(window, {
+    page.api = agentScript.runInContext(window)(window, {
       layout: false,
       registry: page.registry,
     });
+    if (this.options.readOnly) page.api.watchPersistence(readerScript.runInContext(window));
   }
 
   _virtualConsole(page) {
@@ -670,7 +803,7 @@ class LightEngine {
   }
 
   /** Fetch a document and, when it is renderable, make it the current page. */
-  async _loadDocument(req) {
+  async _loadDocument(req, timeoutMs = this.options.navTimeoutMs) {
     const t0 = performance.now();
     const out = { url: req.url, method: req.method || "GET", status: 0, ok: false, error: null, download: null, redirected: false, ms: 0 };
     let res;
@@ -694,7 +827,7 @@ class LightEngine {
       return out;
     }
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(new Error(`navigation timeout after ${this.options.navTimeoutMs}ms`)), this.options.navTimeoutMs);
+    const timer = setTimeout(() => ac.abort(new Error(`navigation timeout after ${timeoutMs}ms`)), timeoutMs);
     try {
       const headers = { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" };
       if (req.referrer) headers.Referer = req.referrer;
@@ -758,47 +891,65 @@ class LightEngine {
 
     // Commit: the old page goes away now.
     if (this.page) this.page.dispose();
-    const page = new LightPage(this, ++this.pageSeq);
-    page.status = res.status;
-    page.requestedURL = res.url;
-    page.method = req.method || "GET";
-    page.contentType = ctype;
-    this.page = page;
     this.stats.navigations++;
 
     let source = Buffer.from(res.body.buffer, res.body.byteOffset, res.body.byteLength);
     let contentType = ctype;
+    // When the document supplies no encoding, prefer valid UTF-8 to
+    // jsdom's legacy single-byte default. Explicit declarations and BOMs win.
+    if (!isText && /^text\/html\b/i.test(ctype) && !/charset\s*=/i.test(ctype) &&
+        !/<meta\b[^>]*charset\s*=/i.test(source.subarray(0, 1024).toString("latin1")) &&
+        require("node:buffer").isUtf8(source)) contentType = ctype + "; charset=utf-8";
     if (isText) {
-      page.rawText = true;
       const text = source.toString("utf8");
       source = `<!doctype html><html><head><meta charset="utf-8"><title></title></head><body><pre>${escapeHTML(text)}</pre></body></html>`;
       contentType = "text/html; charset=utf-8";
     }
-    const make = (ct) =>
-      new JSDOM(source, {
+    // After POST -> 303 -> GET the displayed document is a GET editor.
+    // Keep a direct POST classified as such, even at the same address.
+    if (req.method === "POST") {
+      const last = this.logs.net.findLast(n => n.kind === "document");
+      if (last?.method === "GET" && stripFragment(last.url) === stripFragment(res.url)) out.method = "GET";
+    }
+    const make = (ct) => {
+      const page = new LightPage(this, ++this.pageSeq);
+      page.status = res.status;
+      page.requestedURL = res.url;
+      page.blocksScriptElements = disallowScripts(headerValue(res.headers, "content-security-policy"));
+      page.method = out.method;
+      page.contentType = ctype;
+      page.rawText = isText;
+      this.page = page;
+      page.dom = new JSDOM(source, {
         url: res.url,
         referrer: req.referrer && /^https?:/i.test(req.referrer) ? req.referrer : undefined,
         contentType: ct,
         runScripts: this.options.javascript && !page.rawText ? "dangerously" : "outside-only",
-        resources: { userAgent: this.userAgent, dispatcher: this.baseDispatcher, interceptors: this.interceptors },
+        resources: { userAgent: this.userAgent, dispatcher: this.baseDispatcher, interceptors: [...this.interceptors, patches.decodeHttpErrors] },
         pretendToBeVisual: true,
         cookieJar: this.cookieJar,
         virtualConsole: this._virtualConsole(page),
         storageQuota: 10 * 1024 * 1024,
         beforeParse: (window) => this._beforeParse(page, window),
       });
+      if (page.window.document.readyState === "complete") page.loaded = true;
+    };
     try {
-      page.dom = make(contentType);
+      make(contentType);
     } catch (e) {
+      // Malformed XML can fail after beforeParse installed a complete
+      // window. Retire that realm and its scheduler before the HTML retry.
+      this.page.dispose();
       try {
-        page.dom = make("text/html");
+        make("text/html");
       } catch (e2) {
+        this.page.dispose();
+        this.page = null;
         out.error = { code: "parse_failed", message: String(e2.message || e2) };
         out.ms = Math.round(performance.now() - t0);
         return out;
       }
     }
-    if (page.window.document.readyState === "complete") page.loaded = true;
     out.ok = true;
     out.committed = true;
     out.ms = Math.round(performance.now() - t0);
@@ -806,21 +957,22 @@ class LightEngine {
   }
 
   /** Navigate (follows HTTP, script and meta-refresh redirects). */
-  async navigate(req) {
+  async navigate(req, { timeoutMs = Infinity } = {}) {
     const chain = [];
     let current = { method: "GET", ...req };
     let last = null;
     const t0 = performance.now();
     for (let hop = 0; hop < 12; hop++) {
       const netMark = this.seq;
-      last = await this._loadDocument(current);
+      const remaining = () => Math.max(0, timeoutMs - (performance.now() - t0));
+      last = await this._loadDocument(current, Math.min(this.options.navTimeoutMs, remaining()));
       // HTTP redirects on the way to this document (the request log has one entry per hop)
       for (const n of this.logs.net) {
         if (n.seq > netMark && n.kind === "document" && n.status >= 300 && n.status < 400 && stripFragment(n.url) !== stripFragment(last.url)) chain.push({ url: n.url, status: n.status, via: "redirect" });
       }
       chain.push({ url: last.url, status: last.status, via: current.source || "goto" });
       if (!last.committed) break;
-      const settle = await this.settle({ budgetMs: this.options.loadBudgetMs, load: true });
+      const settle = await this.settle({ budgetMs: this.options.loadBudgetMs, load: true, timeoutMs: Math.min(this.options.settleTimeoutMs, remaining()) });
       last.settle = settle;
       const page = this.page;
       if (page.pendingNav) {
@@ -861,12 +1013,12 @@ class LightEngine {
   }
 
   /** If the page asked to navigate (link, form, location.href, window.open), do it now. */
-  async followPendingNavigation() {
+  async followPendingNavigation(options) {
     const page = this.page;
     if (!page || !page.pendingNav) return null;
     const req = page.pendingNav;
     page.pendingNav = null;
-    return this.navigate(req);
+    return this.navigate(req, options);
   }
 
   // ------------------------------------------------------------------ quiescence
@@ -874,16 +1026,22 @@ class LightEngine {
    * Wait until the page has nothing left to do: no network in flight, no module graph loading, no timers due
    * inside the virtual budget, and no DOM changes. Timers are fast-forwarded, never slept through.
    */
-  async settle({ budgetMs = this.options.actionBudgetMs, timeoutMs = this.options.settleTimeoutMs, load = false } = {}) {
+  async settle({ budgetMs = this.options.actionBudgetMs, timeoutMs = this.options.settleTimeoutMs, load = false, since = 0, typeahead = false, controlReady, includePrior = false } = {}) {
     const page = this.page;
     const t0 = performance.now();
     const info = { settled: false, reason: "", realMs: 0, virtualMs: 0, timersRun: 0 };
     if (!page || page.disposed) return { ...info, settled: true, reason: "no-page" };
     const sched = page.scheduler;
+    // Use the same root boundary for quiescence as for the control probe.
+    // Pre-existing timers still run in real time and during explicit waits.
+    // They cannot spend another action budget on every unrelated click.
+    const timerMark = page.recording && !includePrior ? page.actionTimerMark : 0;
     let budget = budgetMs;
+    const repeatUntil = sched.now() + budgetMs;
+    const backgroundUntil = since ? t0 + backgroundGraceMs(timeoutMs) : Infinity;
     let quietRounds = 0;
     let lastSeq = page.mutationSeq;
-    let confirmed = 0;
+    let busyRounds = 0;
     for (;;) {
       if (page.disposed) {
         info.reason = "page-gone";
@@ -891,7 +1049,7 @@ class LightEngine {
       }
       if (performance.now() - t0 > timeoutMs) {
         info.reason = "timeout";
-        info.pending = { network: page.netPending(), modules: page.modulesPending, timers: sched.pendingSummary(), loaded: page.loaded };
+        info.pending = { network: page.netPending(null, since), modules: page.modulesPending, timers: sched.pendingSummary(), loaded: page.loaded };
         break;
       }
       await tick();
@@ -903,22 +1061,39 @@ class LightEngine {
         info.reason = "navigation";
         break;
       }
-      const net = page.netPending(this.options.longRequestMs);
+      const net = page.netPending(this.options.longRequestMs, since, backgroundUntil, typeahead);
+      // The main response was fully read before creating the DOM. A deferred
+      // asset can still hold DOMContentLoaded while a launcher already works.
+      // Old timer chains keep running, but only new ones can delay the local
+      // proof. Count real time as well as virtual time for repeated ticks so a
+      // pending ad cannot keep moving their observation window forward.
+      if (controlReady && performance.now() >= backgroundUntil && page.dom && !page.modulesPending) {
+        const due = sched.nextRelevantDue(timerMark, repeatUntil, !includePrior);
+        if (due === null || due - sched.now() > budget) {
+          const control = await controlReady();
+          if (control) {
+            info.reason = "control-ready";
+            info.control = control;
+            break;
+          }
+        }
+      }
       const busy = net > 0 || page.modulesPending > 0 || (load && !page.loaded && performance.now() - t0 < Math.min(timeoutMs, 6000));
       const mutated = page.mutationSeq !== lastSeq;
       lastSeq = page.mutationSeq;
       if (busy) {
         quietRounds = 0;
-        confirmed = 0;
-        await sleep(1);
+        // jsdom queues DOMContentLoaded and load via setImmediate. Let the
+        // first few turns drain before polling longer-lived work.
+        if (++busyRounds > 3) await sleep(1);
         continue;
       }
+      busyRounds = 0;
       if (ran > 0 || mutated) {
         quietRounds = 0;
-        confirmed = 0;
         continue;
       }
-      const due = sched.nextRelevantDue();
+      const due = sched.nextRelevantDue(timerMark, repeatUntil, !includePrior);
       if (due !== null) {
         const wait = due - sched.now();
         if (wait <= 0) continue;
@@ -927,24 +1102,15 @@ class LightEngine {
           info.virtualMs += wait;
           sched.advance(wait); // jump the virtual clock to the next timer instead of sleeping
           quietRounds = 0;
-          confirmed = 0;
           continue;
         }
       }
+      // History traversal, links and redirects can enqueue further tasks.
+      // Require consecutive quiet event-loop turns, without a fixed sleep.
       if (++quietRounds < 3) continue;
-      // Grace for async work we cannot see (jsdom-internal real timers, socket callbacks).
-      await sleep(2);
-      if (page.disposed) continue;
-      if (page.mutationSeq !== lastSeq || page.netPending(this.options.longRequestMs) > 0 || page.modulesPending > 0 || page.pendingNav) {
-        quietRounds = 0;
-        confirmed = 0;
-        continue;
-      }
-      if (++confirmed >= 2) {
-        info.settled = true;
-        info.reason = "quiet";
-        break;
-      }
+      info.settled = true;
+      info.reason = "quiet";
+      break;
     }
     info.realMs = Math.round(performance.now() - t0);
     info.virtualMs = Math.round(info.virtualMs);
@@ -957,17 +1123,20 @@ class LightEngine {
    * clock is moved to the next timer, never past it, so the caller can look at the page before the one after that.
    * Requests in flight are awaited. { ran: false } when nothing is pending inside the budget.
    */
-  async continuePending({ budgetMs = 1500 } = {}) {
+  async continuePending({ budgetMs = 1500, since = 0 } = {}) {
     const page = this.page;
     if (!page || page.disposed) return { ran: false };
     const sched = page.scheduler;
     const due = sched.nextRelevantDue();
-    const net = page.netPending(this.options.longRequestMs) + page.modulesPending;
+    const net = page.netPending(this.options.longRequestMs, since, since ? 0 : Infinity) + page.modulesPending;
     const wait = due === null ? null : Math.max(0, due - sched.now());
     if (!net && (wait === null || wait > budgetMs)) return { ran: false };
     const step = net ? 0 : Math.max(wait, 1);
-    const settle = await this.settle({ budgetMs: step });
-    return { ran: true, used_ms: Math.max(step, 1), settle };
+    // If the timer starts a request, its virtual delay and the request's real
+    // duration share this budget. Do not grant another full wait at the timer.
+    const timeoutMs = Math.min(this.options.settleTimeoutMs, Math.max(0, budgetMs - step));
+    const settle = await this.settle({ budgetMs: step, timeoutMs, since, includePrior: true });
+    return { ran: true, used_ms: Math.max(settle.virtualMs + settle.realMs, 1), settle };
   }
 
   /** Wait for an in-page condition; virtual time first, then real time for network-bound waits. */
@@ -1061,8 +1230,8 @@ class LightEngine {
     const sched = page.scheduler;
     const target = sched.now() + ms;
     const t0 = performance.now();
-    let guard = 0;
-    while (sched.now() < target && guard++ < 20000 && !page.disposed) {
+    let iterations = 0;
+    while (sched.now() < target && iterations++ < 20000 && !page.disposed) {
       await tick();
       sched.runDue();
       if (page.netPending(this.options.longRequestMs) > 0 || page.modulesPending > 0) {
@@ -1083,7 +1252,10 @@ class LightEngine {
   call(name, ...args) {
     const page = this.page;
     if (!page || !page.api) throw new Error("no page");
-    return page.api[name](...args);
+    const result = page.api[name](...args);
+    // An extraction is often kept across navigations. A page-realm object
+    // would otherwise hold its entire window alive through its prototype.
+    return name === "extract" ? structuredClone(result) : result;
   }
   has(name) {
     return Boolean(this.page && this.page.api && typeof this.page.api[name] === "function");
@@ -1092,6 +1264,7 @@ class LightEngine {
   startRecording() {
     if (!this.page) return;
     this.page.recording = true;
+    this.page.actionTimerMark = this.page.scheduler.seq;
     this.page.transient = [];
   }
   stopRecording() {
@@ -1099,27 +1272,7 @@ class LightEngine {
     this.page.recording = false;
     const entries = this.page.transient;
     this.page.transient = [];
-    // "gone": text that was put on the page during the action and is not shown any more (a toast, a flash message)
-    const texts = [];
-    const gone = [];
-    const api = this.page.api;
-    for (const e of entries) {
-      texts.push(e.text);
-      let there = false;
-      try {
-        there = Boolean(e.node.isConnected) && (!e.data || String(e.node.data || "").replace(/\s+/g, " ").trim().slice(0, 200) === e.text) && (!api || api.nodeVisible(e.node));
-      } catch {
-        there = false;
-      }
-      if (!there && !gone.includes(e.text)) gone.push(e.text);
-    }
-    let notices = [];
-    try {
-      notices = api && api.noticesIn ? api.noticesIn(entries.map((e) => e.node)) : [];
-    } catch {
-      notices = [];
-    }
-    return { texts, gone, notices };
+    return this.page.api.finishChanges(entries);
   }
 
   /** Dispatch trusted input for an already-resolved element reference. */
@@ -1127,6 +1280,7 @@ class LightEngine {
     const page = this.page;
     const el = ref === null || ref === undefined ? null : page.api.element(ref);
     if (ref !== null && ref !== undefined && !el) return { performed: false, error: "stale_reference" };
+    if (kind === "focus") return { performed: true, focused: page.api.helper("focus", ref) };
     if (kind === "type") return input.typeInPage(page, ref, args);
     return input.perform(page.window, page.registry, kind, el, args);
   }
@@ -1182,8 +1336,15 @@ class LightEngine {
     };
   }
 
+  frameIssue() {
+    const page = this.page;
+    if (!page?.api || (!page.skippedFrame && !page.crossFrames.size)) return null;
+    const kind = page.api.skippedFrame();
+    return kind ? { code: "frame_inaccessible", message: "the light engine cannot inspect a visible " + kind + " frame on this page. Chromium is required to check its contents" } : null;
+  }
+
   /** Why this engine may not have rendered the page faithfully. Feeds the decision to escalate to Chromium. */
-  audit() {
+  audit(content = null) {
     const page = this.page;
     if (!page) return { level: "ok", issues: [] };
     const issues = [];
@@ -1193,15 +1354,15 @@ class LightEngine {
     const failedScripts = this.logs.net.filter((n) => n.page === page.id && (n.kind === "script" || n.kind === "module") && !n.blocked && (n.error || n.status >= 400));
     if (failedScripts.length) issues.push({ kind: "script_load_failed", count: failedScripts.length, sample: failedScripts.slice(0, 3).map((n) => `${n.url} → ${n.error || n.status}`) });
     if (page.modules && page.modules.stats.failed) issues.push({ kind: "module_failed", count: page.modules.stats.failed });
-    if (!patches.modulesSupported && page.window.document.querySelector('script[type="module"]')) issues.push({ kind: "modules_unsupported", detail: "run node with --experimental-vm-modules" });
+    if (!page.blocksScriptElements && !patches.modulesSupported && page.window.document.querySelector('script[type="module"]')) issues.push({ kind: "modules_unsupported", detail: "run node with --experimental-vm-modules" });
     if (page.probed.size) issues.push({ kind: "unsupported_api_probed", apis: [...page.probed] });
     if (page.stubsUsed.size) issues.push({ kind: "stubbed_api_used", apis: [...page.stubsUsed.keys()] });
     if (page.notImplemented.size) issues.push({ kind: "not_implemented", apis: [...page.notImplemented.keys()].slice(0, 8) });
+    if (page.skippedFrame) issues.push({ kind: "sandbox_or_srcdoc_frame_not_loaded" });
     if (page.crossFrames.size) issues.push({ kind: "cross_origin_frames_not_loaded", origins: [...page.crossFrames].slice(0, 8) });
     if (page.syncUnavailable) issues.push({ kind: "sync_xhr_unavailable", detail: "synchronous requests are not available in restricted mode" });
-    let content = null;
     try {
-      content = page.api.contentAudit();
+      content ||= page.api.contentAudit();
     } catch {
       content = null;
     }
@@ -1214,10 +1375,68 @@ class LightEngine {
     const broken =
       (content && (content.emptyRoots.length > 0 || content.loadingOnly || (content.textLength < 40 && content.scripts > 0))) ||
       issues.some((i) => i.kind === "module_failed" || i.kind === "modules_unsupported");
-    const suspect = gaps.length > 0 || failedScripts.length > 0 || page.crossFrames.size > 0 || Boolean(page.syncUnavailable) || page.stubsUsed.has("EventSource") || [...page.probed].some((p) => p === "Worker" || p === "indexedDB") || page.stubsUsed.has("canvas.getContext(webgl)") || page.stubsUsed.has("canvas.getContext(webgl2)");
+    const suspect = page.skippedFrame || gaps.length > 0 || failedScripts.length > 0 || page.crossFrames.size > 0 || Boolean(page.syncUnavailable) || page.stubsUsed.has("EventSource") || [...page.probed].some((p) => p === "Worker" || p === "indexedDB") || page.stubsUsed.has("canvas.getContext(webgl)") || page.stubsUsed.has("canvas.getContext(webgl2)");
     if (broken && (errors.length > 0 || failedScripts.length > 0 || issues.some((i) => /module|empty_app_root|stuck_loading/.test(i.kind)))) level = "broken";
     else if (broken || suspect) level = "suspect";
     return { level, issues, textLength: content ? content.textLength : 0 };
+  }
+
+  /**
+   * A read-only second look at an address: a twin of this engine with a copy of its cookies and of its local
+   * storage loads the address with GET, is read and is closed. The twin refuses every request other than
+   * GET/HEAD/OPTIONS and discards its own cookies and storage on close.
+   * @returns {Promise<{ ok: boolean, url: string, status: number, title: string, map: string, signals?: object, refused?: number, error?: string }>}
+   */
+  async peek(url, { timeoutMs = 10000, notBefore = 0, fieldsOnly = false, collections = false } = {}) {
+    if (!/^https?:/i.test(String(url))) return { ok: false, url: String(url), status: 0, title: "", map: "", error: "only http(s) addresses can be looked at" };
+    const deadline = performance.now() + timeoutMs;
+    const state = this.exportState();
+    const jar = new CookieJar();
+    try {
+      // Restore the cookie records directly to keep their original expiry,
+      // path and host-only flags without treating them as fresh Set-Cookie.
+      CookieJar.deserializeSync({ cookies: state.cookies }, jar.store);
+    } catch {
+      return { ok: false, error: "could not copy session cookies" };
+    }
+    const twin = new LightEngine({ ...this.options, cookieJar: jar, readOnly: true, dialogs: "dismiss", navTimeoutMs: Math.min(this.options.navTimeoutMs || 30000, timeoutMs) });
+    // a new tab of the same browser sees the same localStorage, and starts with an empty sessionStorage
+    for (const s of state.storage) twin.storage.set(s.origin, { local: (s.local || []).map((kv) => [...kv]), session: [] });
+    const out = { ok: false, url: String(url), status: 0, title: "", map: "" };
+    try {
+      if (notBefore > performance.now()) await sleep(notBefore - performance.now());
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) return { ...out, error: "the read-only visit timed out" };
+      const nav = await twin.navigate({ url: String(url), method: "GET", source: "peek" }, { timeoutMs: remaining });
+      const info = await twin.pageInfo();
+      if (info) {
+        out.url = info.url;
+        out.status = info.status;
+        out.title = info.title;
+      }
+      if (nav && nav.error) out.error = nav.error.code || String(nav.error.message || nav.error);
+      if (nav.settle?.settled === false) out.error = "read did not settle";
+      if (twin.page && twin.page.api) {
+        if (!fieldsOnly) out.map = twin.call("snapshot", { mode: "full", maxChars: 200000, links: "auto" }).text || "";
+        out.fields = structuredClone(twin.call("persistenceFields"));
+        if (collections) out.collections = structuredClone(twin.call("persistenceCollections"));
+        try {
+          out.signals = twin.call("pageSignals", { workflow: false, reply: false, checkLoading: false });
+        } catch {
+          if (fieldsOnly) out.error = "could not check the fresh page state";
+        }
+        out.ok = !out.error;
+      }
+      out.refused = twin.logs.net.filter(n => n.blocked && (n.upgrade || !/^(GET|HEAD|OPTIONS)$/i.test(n.method))).length;
+      const reads = twin.logs.net.filter(n => /^(fetch|xhr|script|module)$/.test(n.kind) && n.method === "GET");
+      out.readFailed = twin.logs.jsErrors.length > 0 || reads.some(n => !n.done || n.error || n.status >= 400);
+      out.reads = reads.filter(n => /^(fetch|xhr)$/.test(n.kind) && n.status >= 200 && n.status < 300).map(n => n.url);
+    } catch (e) {
+      out.error = String((e && e.message) || e);
+    } finally {
+      await twin.close();
+    }
+    return out;
   }
 
   exportState() {
@@ -1265,7 +1484,7 @@ class LightEngine {
     }
     this.redirectBodies.clear();
     try {
-      await Promise.race([this.baseDispatcher.close(), sleep(300)]);
+      await withTimeout(this.baseDispatcher.close(), 300);
     } catch {
       /* ignore */
     }
@@ -1308,11 +1527,24 @@ function corsSafeHeader(name, value) {
 }
 function classifyNetError(e) {
   const msg = String((e && e.message) || e);
+  // A proxy, TLS connector or dual-stack dial may wrap the resolver's
+  // original error. Prefer positive DNS evidence over generic socket text.
+  const pending = [e];
+  for (let i = 0; i < pending.length && i < 16; i++) {
+    const err = pending[i];
+    if (!err) continue;
+    const dns = /\b(ENOTFOUND|EAI_AGAIN|EAI_NONAME|EAI_NODATA|EAI_FAIL|ERR_NAME_NOT_RESOLVED|NXDOMAIN)\b/i.exec([err.code, err.message].join(" "));
+    if (dns) {
+      const detail = err.hostname ? "for " + err.hostname + " (" + dns[1] + ")" : err.message || dns[1];
+      return { code: "dns_error", message: ("DNS lookup failed " + detail).slice(0, 300) };
+    }
+    if (err.cause) pending.push(err.cause);
+    if (Array.isArray(err.errors)) pending.push(...err.errors.slice(0, 16));
+  }
   const cause = e && e.cause ? String(e.cause.code || e.cause.message || "") : "";
   const code = String((e && e.code) || cause || "");
   let kind = "network_error";
   if (/timeout|UND_ERR_HEADERS_TIMEOUT|UND_ERR_BODY_TIMEOUT|UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT/i.test(msg + code)) kind = "timeout";
-  else if (/ENOTFOUND|EAI_AGAIN/i.test(msg + code)) kind = "dns_error";
   else if (/ECONNREFUSED/i.test(msg + code)) kind = "connection_refused";
   else if (/ECONNRESET|socket hang up|other side closed/i.test(msg + code)) kind = "connection_reset";
   else if (/certificate|CERT_|self.signed|SSL|TLS/i.test(msg + code)) kind = "tls_error";

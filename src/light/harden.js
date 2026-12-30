@@ -2,15 +2,12 @@
 /*
  * Optional hardening of the host realm for the light engine.
  *
- * jsdom's DOM functions are ordinary Node functions, so any page can write
- *     document.createElement.constructor("return process")()
- * and receive Node's `process` object. This closes that well-known one-liner by replacing the `constructor`
- * property of the host's function prototypes. Host code that calls `Function(...)` or `new Function(...)`
- * by name keeps working (jsdom needs that); only the route through `someFunction.constructor` is cut.
+ * jsdom exposes host functions through its DOM. Replacing the constructor
+ * on host function prototypes restricts code generation through these
+ * references while allowing jsdom to call Function directly.
  *
- * This is a seat belt, not a sandbox: the light engine runs page scripts inside the Node process and jsdom was
- * never designed as a security boundary. For hostile pages use the Chromium engine or an OS-level sandbox
- * (see docs/SECURITY.md).
+ * Light runs page scripts inside the Node process. Use the Chromium engine
+ * or an OS-level sandbox for untrusted pages.
  *
  * The CLI applies this at startup. Library users call require("emet-browser").harden() if they want it:
  * it changes a built-in of the whole process, so it is not done behind their back.

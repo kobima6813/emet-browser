@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Inbox</title><style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;color:#222}
+button{padding:8px 14px;font-size:15px;cursor:pointer}
+input{padding:6px;font-size:15px}
+.msg{min-height:1.4em;margin-top:10px}
+.err{color:#b00020}
+.ok{color:#0a7d32}
+.muted{color:#888}
+.toast{position:fixed;right:16px;bottom:16px;background:#222;color:#fff;padding:10px 14px;border-radius:6px}
+dialog{border:1px solid #ccc;border-radius:8px;padding:20px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;z-index:50}
+.grey{opacity:.5;cursor:not-allowed;background:#ddd}
+nav a{margin-right:12px}
+ul{padding-left:18px}
+</style></head>
+<body>
+<h1>Inbox</h1>
+<button id="archive" type="button">Archive all</button>
+<p id="m" class="msg"></p>
+<div id="consent" class="overlay">We use cookies. <button type="button" id="accept" style="margin-left:12px">Accept</button></div>
+<script>
+document.getElementById("archive").addEventListener("click", function () { document.getElementById("m").textContent = "All messages archived"; });
+document.getElementById("accept").addEventListener("click", function () { document.getElementById("consent").remove(); });
+</script>
+</body></html>

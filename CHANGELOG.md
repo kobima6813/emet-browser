@@ -1,106 +1,44 @@
 # Changelog
 
-## 0.4.0
+## 1.0.3
 
-The CLI, scenario format, result fields, library entry points and runtime dependencies are unchanged.
+- Check native POSTs that return to the same editor by revisiting its original GET address. Leave receipts and unrelated destinations alone.
+- Verify optimistic additions against the original list or table. Treat paging, filters and ambiguous changes conservatively.
+- Use conflicting record IDs to corroborate a lost edit. A different endpoint alone does not imply failure.
+- Prepare Chromium readers earlier during retries and add an intermediate read for delayed successes. Retain the five-second automatic budget and single-visit fast path.
+- Flag timeouts after a mismatch with `suspected_loss: true`, `verified: false` and `persisted: null`. Preserve the original interaction verdict, existing failure codes, opt-outs and CLI, serve and MCP inputs.
+- Add paired loopback cases on both engines, including slow reader setup and delayed valid writes.
 
-* An active maintenance or service outage page can fail the action with `error_page` on HTTP 200.
-  The same check covers a script that replaces the view in place.
-* A table cell or numeric row can use error colours and negative CSS classes for data.
-  Explicit validation, alerts and actual refusal text keep their meaning.
-* The action checker compares short responses after navigation with the previous page, even across a
-  POST to the same URL. New English and Hebrew rules cover unmet conditions, quantity shortfalls,
-  time windows and reversals. The six historical misses now have mandatory regression checks.
-* Three suites extend `npm test`. The existing test part numbers are stable. In `npm run test:all`,
-  parts 22–24 cover these cases locally and parts 25–27 exercise Chromium.
+## 1.0.2
 
-## 0.3.0
+- Give a suspicious read up to two follow-up visits within one five-second automatic verification budget. Accept delayed saves even without a queue signal. Return an inconclusive verdict when a shorter timeout prevents confirmation.
+- Check the same field across separate read and write endpoints, missing requests, unused local storage, partial commits and live reversions. Keep the original action and existing result codes.
+- Track controls populated after successful reads, including defaults, selected options and rendered templates. Compare select values and allow empty successful responses. Keep the working document and all opt-outs intact.
+- Skip full page maps for field comparisons and let Chromium prepare an empty private reader while a write settles.
+- Expand loopback tests on both engines for lost saves and their valid counterparts, including delayed writes, autosave, form resets and client storage.
 
-The existing CLI, JSON scenarios and library entry points are unchanged. No runtime dependencies were added.
+## 1.0.1
 
-* Unexpected sign-in after an action, including redirects from forms and in-place login screens,
-  fails with `login_required`. Explicit sign-in, sign-out and `allow_login_redirect` are supported.
-* `workflow_regressed` identifies backward progress and previously seen panels after forward actions.
-  The session keeps up to 16 panel fingerprints without typed values.
-* Both engines follow a compatible replacement search editor during typing and check its final value.
-  A blocked or ambiguous transfer cannot pass as a partial transformation.
-* The light network stack lets jsdom apply cookies before a redirected request, even when the redirect
-  body is still streaming. The same ordering applies to synchronous XHR, including cookie removal.
-* Auto mode can hand frame input to Chromium before dispatch. The replay guard now includes loading,
-  waiting, interrupted actions and requests that have left the diagnostic log.
-* Five new suites run with `npm test`. The original 12 part numbers of `npm run test:all` are unchanged.
-  Parts 13–17 cover the new local checks, and 18–21 exercise the browser paths.
+- Verify saves by default on both engines across scenarios, CLI, workflows, serve, MCP and Node. A confirmed loss fails the original action with `write_not_persisted`.
+- Match edits to their original form and field, allow delayed writes to become visible and report unsafe or inconclusive reads separately. Preserve existing action failures.
+- Keep the working tab open and isolate the reader’s browser state. Refuse writes during the check and prevent automatic replay after a save.
+- Add `--no-persist-check`, session and scenario `persist_check: false` and step-level `persist: false`. Retain explicit checks, expected text and required verification.
+- Add local regression fixtures for partial saves, wrong records, short reversions, delayed storage, toggles, redirects, form resets and unsafe pages.
 
-## 0.2.0
+## 0.14.1
 
-The run interface is the one of 0.1.0: the same commands, the same scenario files, the same result fields.
-Everything below is added behaviour, new fields and new step options.
+- Decode gzip, deflate and Brotli responses in the light engine on HTTP errors as well as successful requests. Preserve the HTTP status for verification.
+- Retry block pages and browser challenges in Chromium when `auto` can safely repeat the read. Previous writes still prevent replay.
+- Distinguish ordinary exercise labels from validation errors, verify focus even when a handler immediately blurs the field, and ignore unrelated clock ticks when checking action effects.
+- Target nested tree disclosures directly and allow clicks beside separate panels while preserving modal and banner checks.
+- Report DNS failures and Chromium navigation errors with their cause and attempted URL.
+- Reduce idle waits and repeated page scans. Release old page observers, timers, requests and layout browsers across navigations, and keep session results independent of closed windows.
 
-### Security
+## 0.14.0
 
-* **A page could read local files with a synchronous request.** In the light engine a synchronous
-  `XMLHttpRequest` ran in a helper thread that knew none of emet's rules: `file:` addresses were answered, and
-  the request was sent without the page's cookies, user agent, proxy or block list. Synchronous requests now run
-  in emet's own helper under the same rules as every other request, are written to the request log, and wait a
-  bounded time (10 s to start, 45 s in all). Only `http:`, `https:` and `data:` are answered.
-* **A cross-site JSON `POST` was sent without asking the other site first** (synchronous and asynchronous
-  `XMLHttpRequest`). A content type that is not a simple form type now gets the preflight a browser sends.
-* In the restricted launcher (`emet-safe`) the light stage cannot start helper threads, so a page that needs a
-  synchronous request is reported as not fit for the light engine and runs in the browser stage.
-* `test/security.test.js` has 11 synchronous probes next to the asynchronous ones: 37 checks.
-
-### Reports of success that were wrong
-
-* **A click whose answer is an error or a refusal** ("Payment declined", "This coupon has expired") was
-  reported as a success because the page changed. After every action emet now looks at what the page wrote or
-  showed and fails the step with `page_reported_error` when it is an error:
-  * marked by the page, whatever the words: red text or a red box, an error class or id, `role="alert"`,
-    `aria-live="assertive"`, a sign such as ❌ or ⚠;
-  * or worded as a failure or refusal (English and Hebrew), when nothing in the answer says that the action was
-    done;
-  * also when the text is delivered through a dialog, a toast that goes away again, the caption of the
-    control, the value of a read-only field, an icon label, a frame or a shadow tree;
-  * also when the page first shows that it is working ("Processing…", a spinner) and the outcome comes later:
-    emet waits for work the action itself scheduled (up to 6 s, fast-forwarded in the light engine).
-  Text that only mentions a problem word and is not treated as an error is listed in
-  `signals.possible_page_errors`, with the reason. `allow_page_errors: true` on a step switches the check off.
-* **A click on an element under another layer** was reported as a success by the light engine, which has no
-  layout. The light engine now works out from the style sheets whether a layer can lie over the element.
-  A certain cover fails the step (`obscured`). When only layout can tell, auto mode asks the browser for a
-  layout check of the page as it is (no replay; `layout_check` in the step) and goes by its answer. Without a
-  browser the step is not performed and is reported as `not_verifiable_without_layout`, `verified: false`.
-* **A redirect to a sign-in page at the opening address** was only a warning in the light engine. Both
-  engines now stop with `login_required` under the same rule (HTTP, `<meta refresh>` and script redirects).
-  `allow_login_redirect: true` on a step accepts the redirect.
-
-### Smaller things
-
-* Extracting one table cell (`where` + `column`, one row) gives the text, not a list with one entry.
-* Extracting an element that is in the page but hidden gives `{found:false, reason:"not_visible"}` and a
-  warning. It does not fail the run or the steps that succeeded. `required: true` makes it a failure; an
-  `expect` on it fails with a precise message.
-* A failure of the light engine that is certain (a missing element on a page without scripts, a control that
-  cannot react, a certain cover, a rejected value, a missing option) is not checked again in the browser:
-  `failure.certain`, `engine.confirmation: "not_needed"`.
-* A reordered list or table counts as a change (`effect.content.reordered`).
-* The browser engine waits up to 1.5 s for a timer the page itself has pending before it calls a click dead,
-  and for timers the action started before it judges the outcome.
-* A page's late error (a request of a closed page that is refused) no longer ends a process that uses emet
-  as a library.
-
-### New in the result
-
-`steps[].layout_check`, `steps[].waited_while_busy_ms`, `steps[].signals.page_messages`,
-`signals.possible_page_errors`, `signals.still_busy`, `failure.certain`, `engine.confirmation`,
-`engine.layout_checks`. New step options: `allow_page_errors`, `allow_login_redirect`, `effect_timeout_ms`,
-`busy_timeout_ms`; `required` in an extraction.
-
-### Tests
-
-`npm test` runs five parts without a browser, `npm run test:all` twelve. New: `test/rules.test.js` (112 cases,
-each checked against real layout in the browser engine), `test/reactions.test.js` (379 wordings, 31 page
-structures, 23 markings). The scenario set has 134 scenarios (75 of 0.1.0 unchanged, 59 new).
-
-### Known limits
-
-See the section on limits in `RESULTS.md` (in Hebrew).
+- Browse with the light HTTP and DOM engine, Chromium, or automatic engine selection.
+- Read compact page maps, target controls by reference and verify actions against page and network changes.
+- Save and replay workflows with control matching, per-step diffs and optional persistence checks.
+- Connect local agents through the built-in stdio MCP server and client setup commands.
+- Request a hosted check explicitly from JavaScript or the CLI. Local browsing works without an account.
+- Distributed under Apache License 2.0.

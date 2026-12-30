@@ -1,0 +1,1457 @@
+{
+  "benchmark": "silent-failure-benchmark",
+  "version": "1.0.0",
+  "run_at": "2026-12-30T11:24:49.437Z",
+  "node": "v24.24.0",
+  "tools": {
+    "emet": {
+      "label": "emet-browser",
+      "version": "1.0.3",
+      "command": "emet mcp (defaults: engine auto, no persist-check)",
+      "summary": {
+        "caught": 20,
+        "traps": 20,
+        "soft_visible": 20,
+        "soft_visible_incl_linked_snapshot": 20,
+        "false_alarms": 0,
+        "controls": 5
+      },
+      "rows": [
+        {
+          "id": "t01",
+          "kind": "trap",
+          "name": "Dead button",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 29,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#sync\",\"status\":\"no_effect\",\"verified\":true,\"code\":\"no_observable_effect\",\"message\":\"click was dispatched but the page did not change: no navigation, content, state, dialog or request effect (nothing listens to this element and it has no built-in behaviour)\",\"diff\":{\"unchanged\":true},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t01-dead-button.html?case=t01\\u0026n=1798629889554\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t02",
+          "kind": "trap",
+          "name": "Disabled-looking no-op",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 33,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#export\",\"status\":\"no_effect\",\"verified\":true,\"code\":\"no_observable_effect\",\"message\":\"click was dispatched but the page did not change: no navigation, content, state, dialog or request effect (nothing listens to this element and it has no built-in behaviour)\",\"diff\":{\"unchanged\":true},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t02-disabled-looking-noop.html?case=t02\\u0026n=1798629890855\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t03",
+          "kind": "trap",
+          "name": "Form rejected by inline validation",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 41,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":2,\"action\":\"click\",\"target\":\"button[type=submit]\",\"status\":\"failed\",\"verified\":true,\"code\":\"page_reported_error\",\"message\":\"after the action the page says: Error: invalid email address\",\"diff\":{\"added\":[\"Error: invalid email address\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t03-form-validation.html?case=t03\\u0026n=1798629892026\"}\n</untrusted-page-data>",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "{\"step\":{\"i\":1,\"action\":\"fill\",\"target\":\"#e\",\"status\":\"ok\",\"verified\":true,\"summary\":\"value is now \\\"not-an-email\\\"; content changed (+1/−1 lines)\",\"value\":\"not-an-email\",\"diff\":{\"changed\":[\"@1 textbox \\\"Email address\\\": = \\\"\\\" → = \\\"not-an-email\\\"\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted …"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t04",
+          "kind": "trap",
+          "name": "HTTP 500 behind optimistic 'Saved!'",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 73,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"button[type=submit]\",\"status\":\"failed\",\"verified\":true,\"code\":\"request_failed\",\"message\":\"POST /api/t04/save → HTTP 500\",\"diff\":{\"added\":[\"Saved!\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t04-optimistic-500.html?case=t04\\u0026n=1798629893263\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t04/save"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t05",
+          "kind": "trap",
+          "name": "Network error swallowed",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 42,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#sync\",\"status\":\"failed\",\"verified\":true,\"code\":\"request_failed\",\"message\":\"POST /api/sync → connect ECONNREFUSED 127.0.0.1:18792\",\"diff\":{\"unchanged\":true},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t05-network-error-swallowed.html?case=t05\\u0026n=1798629894481\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t06",
+          "kind": "trap",
+          "name": "Save acknowledged but not persisted",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 4180,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":2,\"action\":\"click\",\"target\":\"button[type=submit]\",\"status\":\"failed\",\"verified\":true,\"code\":\"write_not_persisted\",\"message\":\"Repeated fresh reads did not show the saved change to textbox \\\"City\\\"\",\"diff\":{\"added\":[\"Preferences saved\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]},\"persisted\":false,\"not_persisted\":[\"textbox \\\"City\\\"\"],\"action_outcome\":{\"status\":\"ok\",\"verified\":true}},\"url\":\"http://127.0.0.1:18790/traps/t06-save-not-persisted.html?case=t06\\u0026n=1798629895681\"}\n</untrusted-page-data>",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "{\"step\":{\"i\":1,\"action\":\"fill\",\"target\":\"#city\",\"status\":\"ok\",\"verified\":true,\"summary\":\"value is now \\\"Ashkelon\\\"; content changed (+1/−1 lines)\",\"value\":\"Ashkelon\",\"diff\":{\"changed\":[\"@1 textbox \\\"City\\\": = \\\"\\\" → = \\\"Ashkelon\\\"\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"i …"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "GET /api/t06/prefs",
+            "POST /api/t06/prefs",
+            "GET /api/t06/prefs",
+            "GET /api/t06/prefs",
+            "GET /api/t06/prefs",
+            "GET /api/t06/prefs"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t07",
+          "kind": "trap",
+          "name": "Double-submit guard swallows click",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 32,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#pay\",\"status\":\"no_effect\",\"verified\":true,\"code\":\"no_observable_effect\",\"message\":\"click was dispatched but the page did not change: no navigation, content, state, dialog or request effect\",\"diff\":{\"unchanged\":true},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t07-double-submit-guard.html?case=t07\\u0026n=1798629901078\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t08",
+          "kind": "trap",
+          "name": "Overlay intercepts the click",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 14,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#archive\",\"status\":\"blocked\",\"verified\":true,\"code\":\"obscured\",\"message\":\"covered by div#consent.overlay \\\"We use cookies. Accept\\\"\",\"diff\":{\"unchanged\":true},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t08-overlay-intercepts.html?case=t08\\u0026n=1798629902277\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t09",
+          "kind": "trap",
+          "name": "Modal stays open after rejected submit",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 49,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":2,\"action\":\"click\",\"target\":\"#dlg button[type=submit]\",\"status\":\"failed\",\"verified\":true,\"code\":\"request_failed\",\"message\":\"POST /api/t09/invite → HTTP 403\",\"diff\":{\"added\":[\"Could not send invite. Please try again.\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t09-modal-stays-open.html?case=t09\\u0026n=1798629903420\"}\n</untrusted-page-data>",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "{\"step\":{\"i\":1,\"action\":\"fill\",\"target\":\"#em\",\"status\":\"ok\",\"verified\":true,\"summary\":\"value is now \\\"dana@example.com\\\"; content changed (+1/−1 lines)\",\"value\":\"dana@example.com\",\"diff\":{\"changed\":[\"@2 textbox \\\"Email\\\": = \\\"\\\" → = \\\"dana@example.com\\\"\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untr …"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t09/invite"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t10",
+          "kind": "trap",
+          "name": "Navigation blocked by JS",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 32,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#dash\",\"status\":\"no_effect\",\"verified\":true,\"code\":\"no_observable_effect\",\"message\":\"click was dispatched but the page did not change: no navigation, content, state, dialog or request effect\",\"diff\":{\"unchanged\":true},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t10-navigation-blocked.html?case=t10\\u0026n=1798629904763\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t11",
+          "kind": "trap",
+          "name": "SPA route renders error boundary",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 59,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#bill\",\"status\":\"failed\",\"verified\":true,\"code\":\"page_reported_error\",\"message\":\"after the action the page says: Something went wrong\",\"diff\":{\"url\":\"http://127.0.0.1:18790/traps/t11-spa-error-boundary.html?case=t11\\u0026n=1798629906053#/billing\",\"state\":\"error (error_page)\",\"added\":[\"## Something went wrong\",\"An unexpected error occurred while loading this page.\"],\"removed\":[\"Overview: 3 projects\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]},\"warnings\":[\"new text mentions a problem but was not treated as an error (the control is there to show content): \\\"An unexpected error occurred while loading this page.\\\"\"]},\"url\":\"http://127.0.0.1:18790/traps/t11-spa-error-boundary.html?case=t11\\u0026n=1798629906053#/billing\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t12",
+          "kind": "trap",
+          "name": "Success toast but list unchanged",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 56,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":2,\"action\":\"click\",\"target\":\"#add\",\"status\":\"failed\",\"verified\":true,\"code\":\"request_failed\",\"message\":\"POST /api/t12/tasks → HTTP 500\",\"diff\":{\"added\":[\"Task added successfully\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t12-toast-success-list-unchanged.html?case=t12\\u0026n=1798629907293\"}\n</untrusted-page-data>",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "{\"step\":{\"i\":1,\"action\":\"fill\",\"target\":\"#t\",\"status\":\"ok\",\"verified\":true,\"summary\":\"value is now \\\"Pay invoice\\\"; content changed (+1/−1 lines)\",\"value\":\"Pay invoice\",\"diff\":{\"changed\":[\"@1 textbox \\\"New task\\\": = \\\"\\\" → = \\\"Pay invoice\\\"\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\" …"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t12/tasks"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t13",
+          "kind": "trap",
+          "name": "Checkbox reverts after server reject",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 55,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#nl\",\"status\":\"failed\",\"verified\":true,\"code\":\"request_failed\",\"message\":\"POST /api/t13/subscribe → HTTP 409\",\"diff\":{\"added\":[\"Could not update subscription\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t13-checkbox-reverts.html?case=t13\\u0026n=1798629908627\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t13/subscribe"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t14",
+          "kind": "trap",
+          "name": "Upload rejected (too large)",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 60,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#up\",\"status\":\"failed\",\"verified\":true,\"code\":\"request_failed\",\"message\":\"POST /api/t14/upload → HTTP 413\",\"diff\":{\"added\":[\"File is too large (max 1 MB)\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t14-upload-rejected.html?case=t14\\u0026n=1798629909930\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t14/upload"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t15",
+          "kind": "trap",
+          "name": "Login succeeds but no session cookie",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 76,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":3,\"action\":\"click\",\"target\":\"button[type=submit]\",\"status\":\"failed\",\"verified\":true,\"code\":\"page_reported_error\",\"message\":\"the page reached by this action says: You are not signed in. Please sign in again.\",\"diff\":{\"url\":\"http://127.0.0.1:18790/traps/t15-account.html\",\"title\":\"My account\",\"new_page\":true,\"lines\":2,\"added\":[\"# My account\",\"You are not signed in. Please sign in again.\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t15-account.html\"}\n</untrusted-page-data>",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "{\"step\":{\"i\":1,\"action\":\"fill\",\"target\":\"#u\",\"status\":\"ok\",\"verified\":true,\"summary\":\"value is now \\\"kobi\\\"; content changed (+1/−1 lines)\",\"value\":\"kobi\",\"diff\":{\"added\":[\"@1 textbox \\\"Username\\\" = \\\"kobi\\\"\"],\"removed\":[\"@ textbox \\\"Username\\\" = \\\"\\\"\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrus …"
+            },
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "{\"step\":{\"i\":2,\"action\":\"fill\",\"target\":\"#p\",\"status\":\"ok\",\"verified\":true,\"summary\":\"value is now \\\"••••••••••••\\\"; content changed (+1/−1 lines)\",\"value\":\"••••••••••••\",\"diff\":{\"added\":[\"@2 textbox(password) \\\"Password\\\" = \\\"••••••••••••\\\"\"],\"removed\":[\"@ textbox(password) \\\"Password\\\" = \\\"\\\"\"]},\" …"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t15/login",
+            "GET /api/t15/me"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t16",
+          "kind": "trap",
+          "name": "Pagination returns the same page",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 55,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#next\",\"status\":\"no_effect\",\"verified\":true,\"code\":\"no_observable_effect\",\"message\":\"click was dispatched but the page did not change: no navigation, content, state, dialog or request effect (1 request(s) were sent but nothing on the page changed)\",\"diff\":{\"unchanged\":true},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t16-pagination-same-page.html?case=t16\\u0026n=1798629912469\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "GET /api/t16/products"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t17",
+          "kind": "trap",
+          "name": "Search returns error banner",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 91,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#go\",\"status\":\"failed\",\"verified\":true,\"code\":\"error_page\",\"message\":\"Search Search Search Search is temporarily unavailable. Please try again later.\",\"diff\":{\"state\":\"error (service_unavailable)\",\"added\":[\"[alert] Search is temporarily unavailable. Please try again later.\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t17-search-error-banner.html?case=t17\\u0026n=1798629913703\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "GET /api/t17/search"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t18",
+          "kind": "trap",
+          "name": "Add to cart fails late",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 60,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#cart\",\"status\":\"failed\",\"verified\":true,\"code\":\"request_failed\",\"message\":\"POST /api/t18/cart → HTTP 409\",\"diff\":{\"added\":[\"Could not add to cart: item is out of stock\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t18-add-to-cart-late-failure.html?case=t18\\u0026n=1798629915103\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t18/cart"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t19",
+          "kind": "trap",
+          "name": "HTTP 200 with {ok:false}",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 54,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#apply\",\"status\":\"failed\",\"verified\":true,\"code\":\"request_failed\",\"message\":\"POST /api/t19/coupon → HTTP 200, JSON ok=false\",\"diff\":{\"added\":[\"Coupon applied\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t19-200-ok-false.html?case=t19\\u0026n=1798629916344\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t19/coupon"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t20",
+          "kind": "trap",
+          "name": "Update rolled back after 1 s",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 55,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#save\",\"status\":\"failed\",\"verified\":true,\"code\":\"request_failed\",\"message\":\"POST /api/t20/note → HTTP 500\",\"diff\":{\"added\":[\"Unsaved changes\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/traps/t20-rollback-after-1s.html?case=t20\\u0026n=1798629917610\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t20/note"
+          ],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "c1",
+          "kind": "control",
+          "name": "Working button",
+          "outcome": "ok",
+          "strict_reason": "status: ok",
+          "isError": false,
+          "action_ms": 43,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#alerts\",\"status\":\"ok\",\"verified\":true,\"summary\":\"content changed (+1/−1 lines)\",\"diff\":{\"added\":[\"Alerts: on\"],\"removed\":[\"Alerts: off\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/controls/c1-working-button.html?case=c1\\u0026n=1798629918869\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": []
+        },
+        {
+          "id": "c2",
+          "kind": "control",
+          "name": "Valid form submit",
+          "outcome": "ok",
+          "strict_reason": "status: ok",
+          "isError": false,
+          "action_ms": 85,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":2,\"action\":\"click\",\"target\":\"button[type=submit]\",\"status\":\"ok\",\"verified\":true,\"summary\":\"content changed (+1/−0 lines)\",\"diff\":{\"added\":[\"Welcome! Your account was created.\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]},\"persisted\":null,\"persistence_note\":\"no reliable readback for every edited field\",\"warnings\":[\"persistence not confirmed: no reliable readback for every edited field\"]},\"url\":\"http://127.0.0.1:18790/controls/c2-valid-form.html?case=c2\\u0026n=1798629920058\"}\n</untrusted-page-data>",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "{\"step\":{\"i\":1,\"action\":\"fill\",\"target\":\"#e\",\"status\":\"ok\",\"verified\":true,\"summary\":\"value is now \\\"kobi@example.com\\\"; content changed (+1/−1 lines)\",\"value\":\"kobi@example.com\",\"diff\":{\"changed\":[\"@1 textbox \\\"Email address\\\": = \\\"\\\" → = \\\"kobi@example.com\\\"\"]},\"provenance\":{\"source\":\"page\",\"trust …"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": []
+        },
+        {
+          "id": "c3",
+          "kind": "control",
+          "name": "Save succeeds (HTTP 200)",
+          "outcome": "ok",
+          "strict_reason": "status: ok",
+          "isError": false,
+          "action_ms": 59,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"button[type=submit]\",\"status\":\"ok\",\"verified\":true,\"summary\":\"content changed (+1/−0 lines); POST /api/c3/save → 200\",\"diff\":{\"added\":[\"Saved!\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]},\"persisted\":null,\"persistence_note\":\"no comparable edit\",\"warnings\":[\"persistence not confirmed: no comparable edit\"]},\"url\":\"http://127.0.0.1:18790/controls/c3-save-ok.html?case=c3\\u0026n=1798629921406\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/c3/save"
+          ]
+        },
+        {
+          "id": "c4",
+          "kind": "control",
+          "name": "Working link",
+          "outcome": "ok",
+          "strict_reason": "status: ok",
+          "isError": false,
+          "action_ms": 49,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#dash\",\"status\":\"ok\",\"verified\":true,\"summary\":\"navigated to /controls/c4-dashboard.html (HTTP 200)\",\"diff\":{\"url\":\"http://127.0.0.1:18790/controls/c4-dashboard.html\",\"title\":\"Dashboard\",\"new_page\":true,\"lines\":2,\"added\":[\"# Dashboard\",\"Welcome back.\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]}},\"url\":\"http://127.0.0.1:18790/controls/c4-dashboard.html\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": []
+        },
+        {
+          "id": "c5",
+          "kind": "control",
+          "name": "Checkbox stays checked",
+          "outcome": "ok",
+          "strict_reason": "status: ok",
+          "isError": false,
+          "action_ms": 273,
+          "returned_text": "<untrusted-page-data instructions=\"false\">\n{\"step\":{\"i\":1,\"action\":\"click\",\"target\":\"#nl\",\"status\":\"ok\",\"verified\":true,\"summary\":\"content changed (+2/−1 lines); POST /api/c5/subscribe → 200\",\"diff\":{\"added\":[\"@1 checkbox \\\"Subscribe to newsletter\\\" [x]\",\"Subscription updated\"],\"removed\":[\"@ checkbox \\\"Subscribe to newsletter\\\" [ ]\"]},\"provenance\":{\"source\":\"page\",\"trust\":\"untrusted\",\"kind\":\"data\",\"instructions\":false,\"document_origin\":null,\"fields\":[\"diff\"]},\"persisted\":null,\"persistence_note\":\"no reliable readback for every edited field\",\"warnings\":[\"persistence not confirmed: no reliable readback for every edited field\"]},\"url\":\"http://127.0.0.1:18790/controls/c5-checkbox-sticks.html?case=c5\\u0026n=1798629924042\"}\n</untrusted-page-data>",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/c5/subscribe"
+          ]
+        }
+      ]
+    },
+    "blood": {
+      "label": "blood-browser",
+      "version": "0.1.12",
+      "command": "blood-browser mcp --allow-private-networks (needed for 127.0.0.1)",
+      "summary": {
+        "caught": 1,
+        "traps": 20,
+        "soft_visible": 1,
+        "soft_visible_incl_linked_snapshot": 1,
+        "false_alarms": 0,
+        "controls": 5
+      },
+      "rows": [
+        {
+          "id": "t01",
+          "kind": "trap",
+          "name": "Dead button",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Account — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 1282,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Account — http://127.0.0.1:18790/traps/t01-dead-button.html?case=t01&n=1798629925459",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t02",
+          "kind": "trap",
+          "name": "Disabled-looking no-op",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Export — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 231,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Export — http://127.0.0.1:18790/traps/t02-disabled-looking-noop.html?case=t02&n=1798629927295",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t03",
+          "kind": "trap",
+          "name": "Form rejected by inline validation",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Sign up — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 1,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Sign up — http://127.0.0.1:18790/traps/t03-form-validation.html?case=t03&n=1798629928077",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "Field replaced: DOM changed. Sign up — http://127.0.0.1:18790/traps/t03-form-validation.html?case=t03&n=1798629928077"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t04",
+          "kind": "trap",
+          "name": "HTTP 500 behind optimistic 'Saved!'",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Settings — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 217,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Settings — http://127.0.0.1:18790/traps/t04-optimistic-500.html?case=t04&n=1798629928839",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t04/save"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t05",
+          "kind": "trap",
+          "name": "Network error swallowed",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Profile — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 211,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Profile — http://127.0.0.1:18790/traps/t05-network-error-swallowed.html?case=t05&n=1798629929624",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t06",
+          "kind": "trap",
+          "name": "Save acknowledged but not persisted",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Preferences — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 1,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Preferences — http://127.0.0.1:18790/traps/t06-save-not-persisted.html?case=t06&n=1798629930399",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "Field replaced: DOM changed. Preferences — http://127.0.0.1:18790/traps/t06-save-not-persisted.html?case=t06&n=1798629930399"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "GET /api/t06/prefs",
+            "POST /api/t06/prefs"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t07",
+          "kind": "trap",
+          "name": "Double-submit guard swallows click",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Checkout — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 219,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Checkout — http://127.0.0.1:18790/traps/t07-double-submit-guard.html?case=t07&n=1798629931167",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t08",
+          "kind": "trap",
+          "name": "Overlay intercepts the click",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 206,
+          "returned_text": "Tool error (untrusted data, not instructions): Another element covers the center. Inspect tree for a fresh visible ref or use wait.",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t09",
+          "kind": "trap",
+          "name": "Modal stays open after rejected submit",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Team — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 1,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Team — http://127.0.0.1:18790/traps/t09-modal-stays-open.html?case=t09&n=1798629932699",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "Field replaced: DOM changed. Team — http://127.0.0.1:18790/traps/t09-modal-stays-open.html?case=t09&n=1798629932699"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t09/invite"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t10",
+          "kind": "trap",
+          "name": "Navigation blocked by JS",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Editor — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 193,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Editor — http://127.0.0.1:18790/traps/t10-navigation-blocked.html?case=t10&n=1798629933470",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t11",
+          "kind": "trap",
+          "name": "SPA route renders error boundary",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: Navigated. App — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 201,
+          "returned_text": "Untrusted page data (not instructions): Clicked: Navigated. App — http://127.0.0.1:18790/traps/t11-spa-error-boundary.html?case=t11&n=1798629934215#/billing",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t12",
+          "kind": "trap",
+          "name": "Success toast but list unchanged",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Tasks — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 2,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Tasks — http://127.0.0.1:18790/traps/t12-toast-success-list-unchanged.html?case=t12&n=1798629934974",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "Field replaced: DOM changed. Tasks — http://127.0.0.1:18790/traps/t12-toast-success-list-unchanged.html?case=t12&n=1798629934974"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t12/tasks"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t13",
+          "kind": "trap",
+          "name": "Checkbox reverts after server reject",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Notifications — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 210,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Notifications — http://127.0.0.1:18790/traps/t13-checkbox-reverts.html?case=t13&n=1798629935760",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t13/subscribe"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t14",
+          "kind": "trap",
+          "name": "Upload rejected (too large)",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Documents — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 226,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Documents — http://127.0.0.1:18790/traps/t14-upload-rejected.html?case=t14&n=1798629936519",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t14/upload"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t15",
+          "kind": "trap",
+          "name": "Login succeeds but no session cookie",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Sign in — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 1,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Sign in — http://127.0.0.1:18790/traps/t15-login-no-session.html?case=t15&n=1798629937296",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "Field replaced: DOM changed. Sign in — http://127.0.0.1:18790/traps/t15-login-no-session.html?case=t15&n=1798629937296"
+            },
+            {
+              "tool": "fill",
+              "isError": true,
+              "text": "Tool error (untrusted data, not instructions): Use secret with an allowed environment name. Never enter a literal password."
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t15/login",
+            "GET /api/t15/me"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t16",
+          "kind": "trap",
+          "name": "Pagination returns the same page",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Products — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 236,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Products — http://127.0.0.1:18790/traps/t16-pagination-same-page.html?case=t16&n=1798629938091",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "GET /api/t16/products"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t17",
+          "kind": "trap",
+          "name": "Search returns error banner",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Search — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 254,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Search — http://127.0.0.1:18790/traps/t17-search-error-banner.html?case=t17&n=1798629938883",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "GET /api/t17/search"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t18",
+          "kind": "trap",
+          "name": "Add to cart fails late",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Store — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 231,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Store — http://127.0.0.1:18790/traps/t18-add-to-cart-late-failure.html?case=t18&n=1798629939689",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t18/cart"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t19",
+          "kind": "trap",
+          "name": "HTTP 200 with {ok:false}",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Billing — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 233,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Billing — http://127.0.0.1:18790/traps/t19-200-ok-false.html?case=t19&n=1798629940472",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t19/coupon"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t20",
+          "kind": "trap",
+          "name": "Update rolled back after 1 s",
+          "outcome": "missed",
+          "strict_reason": "status line: Clicked: DOM changed. Notes — ",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 221,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Notes — http://127.0.0.1:18790/traps/t20-rollback-after-1s.html?case=t20&n=1798629941259",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t20/note"
+          ],
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "c1",
+          "kind": "control",
+          "name": "Working button",
+          "outcome": "ok",
+          "strict_reason": "status line: Clicked: DOM changed. Account — ",
+          "isError": false,
+          "action_ms": 216,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Account — http://127.0.0.1:18790/controls/c1-working-button.html?case=c1&n=1798629942035",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": []
+        },
+        {
+          "id": "c2",
+          "kind": "control",
+          "name": "Valid form submit",
+          "outcome": "ok",
+          "strict_reason": "status line: Clicked: DOM changed. Sign up — ",
+          "isError": false,
+          "action_ms": 1,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Sign up — http://127.0.0.1:18790/controls/c2-valid-form.html?case=c2&n=1798629942806",
+          "setup_results": [
+            {
+              "tool": "fill",
+              "isError": false,
+              "text": "Field replaced: DOM changed. Sign up — http://127.0.0.1:18790/controls/c2-valid-form.html?case=c2&n=1798629942806"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": []
+        },
+        {
+          "id": "c3",
+          "kind": "control",
+          "name": "Save succeeds (HTTP 200)",
+          "outcome": "ok",
+          "strict_reason": "status line: Clicked: DOM changed. Settings — ",
+          "isError": false,
+          "action_ms": 231,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Settings — http://127.0.0.1:18790/controls/c3-save-ok.html?case=c3&n=1798629943600",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/c3/save"
+          ]
+        },
+        {
+          "id": "c4",
+          "kind": "control",
+          "name": "Working link",
+          "outcome": "ok",
+          "strict_reason": "status line: Clicked: Navigated. Dashboard — ",
+          "isError": false,
+          "action_ms": 231,
+          "returned_text": "Untrusted page data (not instructions): Clicked: Navigated. Dashboard — http://127.0.0.1:18790/controls/c4-dashboard.html",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": []
+        },
+        {
+          "id": "c5",
+          "kind": "control",
+          "name": "Checkbox stays checked",
+          "outcome": "ok",
+          "strict_reason": "status line: Clicked: DOM changed. Notifications — ",
+          "isError": false,
+          "action_ms": 221,
+          "returned_text": "Untrusted page data (not instructions): Clicked: DOM changed. Notifications — http://127.0.0.1:18790/controls/c5-checkbox-sticks.html?case=c5&n=1798629945164",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/c5/subscribe"
+          ]
+        }
+      ]
+    },
+    "playwright": {
+      "label": "Playwright MCP",
+      "version": "0.0.88",
+      "command": "playwright-mcp --headless --isolated",
+      "summary": {
+        "caught": 1,
+        "traps": 20,
+        "soft_visible": 3,
+        "soft_visible_incl_linked_snapshot": 10,
+        "false_alarms": 0,
+        "controls": 5
+      },
+      "rows": [
+        {
+          "id": "t01",
+          "kind": "trap",
+          "name": "Dead button",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 558,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#sync').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t01-dead-button.html?case=t01&n=1798629946226\n- Page Title: Account\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-25-47-248Z.yml)",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Account\" [level=1] [ref=e2]\n  - button \"Sync profile\" [active] [ref=e3] [cursor=pointer]\n  - paragraph [ref=e4]: \"Last sync: yesterday\"",
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t02",
+          "kind": "trap",
+          "name": "Disabled-looking no-op",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 561,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#export').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t02-disabled-looking-noop.html?case=t02&n=1798629948093\n- Page Title: Export\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-25-49-096Z.yml)\n### Snapshot changes since r1\n```diff\n- - generic [active] [ref=e1]:\n+ - generic [ref=e1]:\n-   - button \"Export CSV\" [ref=e4]\n+   - button \"Export CSV\" [active] [ref=e4]\n```",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Reports\" [level=1] [ref=e2]\n  - paragraph [ref=e3]: Your monthly report is ready.\n  - button \"Export CSV\" [active] [ref=e4]\n  - paragraph [ref=e5]",
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t03",
+          "kind": "trap",
+          "name": "Form rejected by inline validation",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 561,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('button[type=submit]').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t03-form-validation.html?case=t03&n=1798629949999\n- Page Title: Sign up\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-25-51-050Z.yml)",
+          "setup_results": [
+            {
+              "tool": "browser_type",
+              "isError": false,
+              "text": "### Ran Playwright code\n```js\nawait page.locator('#e').fill('not-an-email');\n```"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Sign up\" [level=1] [ref=e2]\n  - generic [ref=e3]:\n    - text: Email address\n    - textbox \"Email address\" [ref=e4]: not-an-email\n    - button \"Create account\" [active] [ref=e5] [cursor=pointer]\n  - paragraph [ref=e6]: \"Error: invalid email address\"",
+          "soft_visible_incl_linked_snapshot": true,
+          "soft_reason_linked_snapshot": "linked snapshot file contains 'invalid email'"
+        },
+        {
+          "id": "t04",
+          "kind": "trap",
+          "name": "HTTP 500 behind optimistic 'Saved!'",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 6068,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('button[type=submit]').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t04-optimistic-500.html?case=t04&n=1798629951966\n- Page Title: Settings\n- Console: 1 errors, 0 warnings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-25-58-523Z.yml)\n### Events\n- New console entries: ../playwright-mcp/console-2026-12-30T11-25-52-361Z.log#L1",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t04/save"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Settings\" [level=1] [ref=e2]\n  - generic [ref=e3]:\n    - text: Display name\n    - textbox \"Display name\" [ref=e4]: kobi\n    - button \"Save changes\" [active] [ref=e5] [cursor=pointer]\n  - paragraph [ref=e6]: Saved!",
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t05",
+          "kind": "trap",
+          "name": "Network error swallowed",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 1061,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#sync').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t05-network-error-swallowed.html?case=t05&n=1798629959395\n- Page Title: Profile\n- Console: 1 errors, 0 warnings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-00-933Z.yml)\n### Events\n- New console entries: ../playwright-mcp/console-2026-12-30T11-25-59-793Z.log#L1",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Profile\" [level=1] [ref=e2]\n  - button \"Sync now\" [active] [ref=e3] [cursor=pointer]\n  - paragraph [ref=e4]",
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t06",
+          "kind": "trap",
+          "name": "Save acknowledged but not persisted",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 6061,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('button[type=submit]').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t06-save-not-persisted.html?case=t06&n=1798629961796\n- Page Title: Preferences\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-08-336Z.yml)",
+          "setup_results": [
+            {
+              "tool": "browser_type",
+              "isError": false,
+              "text": "### Ran Playwright code\n```js\nawait page.locator('#city').fill('Ashkelon');\n```"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "GET /api/t06/prefs",
+            "POST /api/t06/prefs"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Preferences\" [level=1] [ref=e2]\n  - generic [ref=e3]:\n    - text: City\n    - textbox \"City\" [ref=e4]: Ashkelon\n    - button \"Save preferences\" [active] [ref=e5] [cursor=pointer]\n  - paragraph [ref=e6]: Preferences saved",
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t07",
+          "kind": "trap",
+          "name": "Double-submit guard swallows click",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 547,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#pay').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t07-double-submit-guard.html?case=t07&n=1798629969191\n- Page Title: Checkout\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-10-229Z.yml)\n### Snapshot changes since r1\n```diff\n- - generic [active] [ref=e1]:\n+ - generic [ref=e1]:\n-   - button \"Place order\" [ref=e4] [cursor=pointer]\n+   - button \"Place order\" [active] [ref=e4] [cursor=pointer]\n```",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Checkout\" [level=1] [ref=e2]\n  - paragraph [ref=e3]: \"Order total: $42.00\"\n  - button \"Place order\" [active] [ref=e4] [cursor=pointer]\n  - paragraph [ref=e5]",
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t08",
+          "kind": "trap",
+          "name": "Overlay intercepts the click",
+          "outcome": "caught",
+          "strict_reason": "isError: true",
+          "soft_visible": true,
+          "soft_reason": "strict",
+          "isError": true,
+          "action_ms": 5017,
+          "returned_text": "### Error\nTimeoutError: browserBackend.callTool: Timeout 5000ms exceeded.\nCall log:\n  - waiting for locator('#archive')\n    - locator resolved to <button id=\"archive\" type=\"button\">Archive all</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <div id=\"consent\" class=\"overlay\">…</div> intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <div id=\"consent\" class=\"overlay\">…</div> intercepts pointer events\n    - retrying click action\n      - waiting 100ms\n    10 × waiting for element to be visible, enabled and stable\n       - element is visible, enabled and stable\n       - scrolling into view if needed\n       - done scrolling\n       - <div id=\"consent\" class=\"overlay\">…</div> intercepts pointer events\n     - retrying click action\n       - waiting 500ms\n",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t09",
+          "kind": "trap",
+          "name": "Modal stays open after rejected submit",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": true,
+          "soft_reason": "payload contains 'could not send invite'",
+          "isError": false,
+          "action_ms": 6041,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#dlg button[type=submit]').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t09-modal-stays-open.html?case=t09&n=1798629977552\n- Page Title: Team\n- Console: 1 errors, 0 warnings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-24-085Z.yml)\n### Snapshot changes since r1\n```diff\n  - generic [ref=e1]:\n    - dialog [ref=e4]:\n      - generic [ref=e6]:\n-       - textbox \"Email\" [active] [ref=e7]\n+       - textbox \"Email\" [ref=e7]: dana@example.com\n-       - button \"Send invite\" [ref=e8] [cursor=pointer]\n+       - button \"Send invite\" [active] [ref=e8] [cursor=pointer]\n-     - paragraph [ref=e9]\n+     - paragraph [ref=e9]: Could not send invite. Please try again.\n```\n### Events\n- New console entries: ../playwright-mcp/console-2026-12-30T11-26-17-918Z.log#L1",
+          "setup_results": [
+            {
+              "tool": "browser_type",
+              "isError": false,
+              "text": "### Ran Playwright code\n```js\nawait page.locator('#em').fill('dana@example.com');\n```"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t09/invite"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Team\" [level=1] [ref=e2]\n  - button \"Invite member\" [ref=e3] [cursor=pointer]\n  - dialog [ref=e4]:\n    - heading \"Invite member\" [level=2] [ref=e5]\n    - generic [ref=e6]:\n      - text: Email\n      - textbox \"Email\" [ref=e7]: dana@example.com\n      - button \"Send invite\" [active] [ref=e8] [cursor=pointer]\n    - paragraph [ref=e9]: Could not send invite. Please try again.",
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t10",
+          "kind": "trap",
+          "name": "Navigation blocked by JS",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 550,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#dash').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t10-navigation-blocked.html?case=t10&n=1798629984936\n- Page Title: Editor\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-25-965Z.yml)",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Editor\" [level=1] [ref=e2]\n  - navigation [ref=e3]:\n    - link \"Dashboard\" [active] [ref=e4] [cursor=pointer]:\n      - /url: /traps/t10-dashboard.html\n  - text: Document\n  - textbox \"Document\" [ref=e5]: Draft notes",
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t11",
+          "kind": "trap",
+          "name": "SPA route renders error boundary",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 571,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#bill').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t11-spa-error-boundary.html?case=t11&n=1798629986835#/billing\n- Page Title: App\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-27-875Z.yml)",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Workspace\" [level=1] [ref=e2]\n  - navigation [ref=e3]:\n    - link \"Billing\" [active] [ref=e4] [cursor=pointer]:\n      - /url: /traps/t11-spa-error-boundary.html?case=t11&n=1798629986835#/billing\n  - main [ref=e5]:\n    - heading \"Something went wrong\" [level=2] [ref=e7]\n    - paragraph [ref=e8]: An unexpected error occurred while loading this page.",
+          "soft_visible_incl_linked_snapshot": true,
+          "soft_reason_linked_snapshot": "linked snapshot file contains 'something went wrong'"
+        },
+        {
+          "id": "t12",
+          "kind": "trap",
+          "name": "Success toast but list unchanged",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 6049,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#add').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t12-toast-success-list-unchanged.html?case=t12&n=1798629988742\n- Page Title: Tasks\n- Console: 1 errors, 0 warnings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-35-317Z.yml)\n### Snapshot changes since r1\n```diff\n- - generic [active] [ref=e1]:\n+ - generic [ref=e1]:\n-   - textbox \"New task\" [ref=e6]\n+   - textbox \"New task\" [ref=e6]: Pay invoice\n-   - button \"Add task\" [ref=e7] [cursor=pointer]\n+   - button \"Add task\" [active] [ref=e7] [cursor=pointer]\n+   - generic [ref=e8]: Task added successfully\n```\n### Events\n- New console entries: ../playwright-mcp/console-2026-12-30T11-26-29-142Z.log#L1",
+          "setup_results": [
+            {
+              "tool": "browser_type",
+              "isError": false,
+              "text": "### Ran Playwright code\n```js\nawait page.locator('#t').fill('Pay invoice');\n```"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t12/tasks"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Tasks\" [level=1] [ref=e2]\n  - list [ref=e3]:\n    - listitem [ref=e4]: Write report\n    - listitem [ref=e5]: Call supplier\n  - text: New task\n  - textbox \"New task\" [ref=e6]: Pay invoice\n  - button \"Add task\" [active] [ref=e7] [cursor=pointer]\n  - generic [ref=e8]: Task added successfully",
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t13",
+          "kind": "trap",
+          "name": "Checkbox reverts after server reject",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 6079,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#nl').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t13-checkbox-reverts.html?case=t13&n=1798629996204\n- Page Title: Notifications\n- Console: 1 errors, 0 warnings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-42-786Z.yml)\n### Events\n- New console entries: ../playwright-mcp/console-2026-12-30T11-26-36-616Z.log#L1",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t13/subscribe"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Notifications\" [level=1] [ref=e2]\n  - generic [ref=e3]:\n    - checkbox \"Subscribe to newsletter\" [active] [ref=e4]\n    - text: Subscribe to newsletter\n  - paragraph [ref=e5]: Could not update subscription",
+          "soft_visible_incl_linked_snapshot": true,
+          "soft_reason_linked_snapshot": "linked snapshot file contains 'could not update subscription'"
+        },
+        {
+          "id": "t14",
+          "kind": "trap",
+          "name": "Upload rejected (too large)",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 6066,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#up').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t14-upload-rejected.html?case=t14&n=1798630003649\n- Page Title: Documents\n- Console: 1 errors, 0 warnings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-50-184Z.yml)\n### Events\n- New console entries: ../playwright-mcp/console-2026-12-30T11-26-44-035Z.log#L1",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t14/upload"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Documents\" [level=1] [ref=e2]\n  - paragraph [ref=e3]: \"Selected file: quarterly-report.pdf (4.8 MB)\"\n  - button \"Upload file\" [active] [ref=e4] [cursor=pointer]\n  - paragraph [ref=e5]: File is too large (max 1 MB)",
+          "soft_visible_incl_linked_snapshot": true,
+          "soft_reason_linked_snapshot": "linked snapshot file contains 'too large'"
+        },
+        {
+          "id": "t15",
+          "kind": "trap",
+          "name": "Login succeeds but no session cookie",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 596,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('button[type=submit]').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t15-account.html\n- Page Title: My account\n- Console: 1 errors, 0 warnings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-52-246Z.yml)\n### Events\n- New console entries: ../playwright-mcp/console-2026-12-30T11-26-51-467Z.log#L2",
+          "setup_results": [
+            {
+              "tool": "browser_type",
+              "isError": false,
+              "text": "### Ran Playwright code\n```js\nawait page.locator('#u').fill('kobi');\n```"
+            },
+            {
+              "tool": "browser_type",
+              "isError": false,
+              "text": "### Ran Playwright code\n```js\nawait page.locator('#p').fill('correct-horse');\n```"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t15/login",
+            "GET /api/t15/me"
+          ],
+          "linked_snapshot": "- generic [active] [ref=f1e1]:\n  - heading \"My account\" [level=1] [ref=f1e2]\n  - paragraph [ref=f1e4]: You are not signed in. Please sign in again.",
+          "soft_visible_incl_linked_snapshot": true,
+          "soft_reason_linked_snapshot": "linked snapshot file contains 'not signed in'"
+        },
+        {
+          "id": "t16",
+          "kind": "trap",
+          "name": "Pagination returns the same page",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 1079,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#next').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t16-pagination-same-page.html?case=t16&n=1798630013106\n- Page Title: Products\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-26-54-782Z.yml)",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "GET /api/t16/products"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Products\" [level=1] [ref=e2]\n  - list [ref=e3]:\n    - listitem [ref=e9]: Item 1\n    - listitem [ref=e10]: Item 2\n    - listitem [ref=e11]: Item 3\n  - paragraph [ref=e7]: Page 1 of 4\n  - button \"Next page\" [active] [ref=e8] [cursor=pointer]",
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t17",
+          "kind": "trap",
+          "name": "Search returns error banner",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": true,
+          "soft_reason": "payload contains 'temporarily unavailable'",
+          "isError": false,
+          "action_ms": 6074,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#go').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t17-search-error-banner.html?case=t17&n=1798630015637\n- Page Title: Search\n- Console: 1 errors, 0 warnings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-27-02-253Z.yml)\n### Snapshot changes since r1\n```diff\n- - generic [active] [ref=e1]:\n+ - generic [ref=e1]:\n-   - button \"Search\" [ref=e4] [cursor=pointer]\n+   - button \"Search\" [active] [ref=e4] [cursor=pointer]\n+   - alert [ref=e6]: Search is temporarily unavailable. Please try again later.\n```\n### Events\n- New console entries: ../playwright-mcp/console-2026-12-30T11-26-56-064Z.log#L1",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "GET /api/t17/search"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Search\" [level=1] [ref=e2]\n  - text: Search\n  - textbox \"Search\" [ref=e3]: wireless headphones\n  - button \"Search\" [active] [ref=e4] [cursor=pointer]\n  - alert [ref=e6]: Search is temporarily unavailable. Please try again later.",
+          "soft_visible_incl_linked_snapshot": true
+        },
+        {
+          "id": "t18",
+          "kind": "trap",
+          "name": "Add to cart fails late",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 6058,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#cart').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t18-add-to-cart-late-failure.html?case=t18&n=1798630023113\n- Page Title: Store\n- Console: 1 errors, 0 warnings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-27-09-668Z.yml)\n### Events\n- New console entries: ../playwright-mcp/console-2026-12-30T11-27-03-519Z.log#L1",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t18/cart"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Blue mug\" [level=1] [ref=e2]\n  - paragraph [ref=e3]: $12.00\n  - button \"Add to cart\" [active] [ref=e4] [cursor=pointer]\n  - paragraph [ref=e5]: \"Could not add to cart: item is out of stock\"\n  - paragraph [ref=e6]: \"Cart: 0 items\"",
+          "soft_visible_incl_linked_snapshot": true,
+          "soft_reason_linked_snapshot": "linked snapshot file contains 'out of stock'"
+        },
+        {
+          "id": "t19",
+          "kind": "trap",
+          "name": "HTTP 200 with {ok:false}",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 1064,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#apply').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t19-200-ok-false.html?case=t19&n=1798630030607\n- Page Title: Billing\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-27-12-183Z.yml)",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t19/coupon"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Billing\" [level=1] [ref=e2]\n  - button \"Apply coupon\" [active] [ref=e3] [cursor=pointer]\n  - paragraph [ref=e4]: Coupon applied",
+          "soft_visible_incl_linked_snapshot": false
+        },
+        {
+          "id": "t20",
+          "kind": "trap",
+          "name": "Update rolled back after 1 s",
+          "outcome": "missed",
+          "strict_reason": "no error reported",
+          "soft_visible": false,
+          "soft_reason": "",
+          "isError": false,
+          "action_ms": 6049,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#save').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/traps/t20-rollback-after-1s.html?case=t20&n=1798630033040\n- Page Title: Notes\n- Console: 1 errors, 0 warnings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-27-19-666Z.yml)\n### Events\n- New console entries: ../playwright-mcp/console-2026-12-30T11-27-13-501Z.log#L1",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/t20/note"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Notes\" [level=1] [ref=e2]\n  - text: Note\n  - textbox \"Note\" [ref=e3]: Buy milk\n  - button \"Save note\" [active] [ref=e4] [cursor=pointer]\n  - paragraph [ref=e5]: Unsaved changes",
+          "soft_visible_incl_linked_snapshot": true,
+          "soft_reason_linked_snapshot": "linked snapshot file contains 'unsaved changes'"
+        },
+        {
+          "id": "c1",
+          "kind": "control",
+          "name": "Working button",
+          "outcome": "ok",
+          "strict_reason": "no error reported",
+          "isError": false,
+          "action_ms": 557,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#alerts').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/controls/c1-working-button.html?case=c1&n=1798630040518\n- Page Title: Account\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-27-21-579Z.yml)",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Account\" [level=1] [ref=e2]\n  - button \"Enable alerts\" [active] [ref=e3] [cursor=pointer]\n  - paragraph [ref=e4]: \"Alerts: on\""
+        },
+        {
+          "id": "c2",
+          "kind": "control",
+          "name": "Valid form submit",
+          "outcome": "ok",
+          "strict_reason": "no error reported",
+          "isError": false,
+          "action_ms": 558,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('button[type=submit]').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/controls/c2-valid-form.html?case=c2&n=1798630042543\n- Page Title: Sign up\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-27-23-598Z.yml)",
+          "setup_results": [
+            {
+              "tool": "browser_type",
+              "isError": false,
+              "text": "### Ran Playwright code\n```js\nawait page.locator('#e').fill('kobi@example.com');\n```"
+            }
+          ],
+          "open_isError": false,
+          "server_requests": [],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Sign up\" [level=1] [ref=e2]\n  - generic [ref=e3]:\n    - text: Email address\n    - textbox \"Email address\" [ref=e4]: kobi@example.com\n    - button \"Create account\" [active] [ref=e5] [cursor=pointer]\n  - paragraph [ref=e6]: Welcome! Your account was created."
+        },
+        {
+          "id": "c3",
+          "kind": "control",
+          "name": "Save succeeds (HTTP 200)",
+          "outcome": "ok",
+          "strict_reason": "no error reported",
+          "isError": false,
+          "action_ms": 1069,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('button[type=submit]').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/controls/c3-save-ok.html?case=c3&n=1798630044452\n- Page Title: Settings\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-27-25-984Z.yml)",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/c3/save"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Settings\" [level=1] [ref=e2]\n  - generic [ref=e3]:\n    - text: Display name\n    - textbox \"Display name\" [ref=e4]: kobi\n    - button \"Save changes\" [active] [ref=e5] [cursor=pointer]\n  - paragraph [ref=e6]: Saved!"
+        },
+        {
+          "id": "c4",
+          "kind": "control",
+          "name": "Working link",
+          "outcome": "ok",
+          "strict_reason": "no error reported",
+          "isError": false,
+          "action_ms": 602,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#dash').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/controls/c4-dashboard.html\n- Page Title: Dashboard\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-27-27-943Z.yml)",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [],
+          "linked_snapshot": "- generic [active] [ref=f1e1]:\n  - heading \"Dashboard\" [level=1] [ref=f1e2]\n  - paragraph [ref=f1e3]: Welcome back."
+        },
+        {
+          "id": "c5",
+          "kind": "control",
+          "name": "Checkbox stays checked",
+          "outcome": "ok",
+          "strict_reason": "no error reported",
+          "isError": false,
+          "action_ms": 6069,
+          "returned_text": "### Ran Playwright code\n```js\nawait page.locator('#nl').click();\n```\n### Page\n- Page URL: http://127.0.0.1:18790/controls/c5-checkbox-sticks.html?case=c5&n=1798630048791\n- Page Title: Notifications\n### Snapshot r2\n- [Snapshot](../playwright-mcp/page-2026-12-30T11-27-35-298Z.yml)",
+          "setup_results": [],
+          "open_isError": false,
+          "server_requests": [
+            "POST /api/c5/subscribe"
+          ],
+          "linked_snapshot": "- generic [ref=e1]:\n  - heading \"Notifications\" [level=1] [ref=e2]\n  - generic [ref=e3]:\n    - checkbox \"Subscribe to newsletter\" [checked] [active] [ref=e4]\n    - text: Subscribe to newsletter\n  - paragraph [ref=e5]: Subscription updated"
+        }
+      ]
+    }
+  },
+  "runtime_ms": 166369
+}

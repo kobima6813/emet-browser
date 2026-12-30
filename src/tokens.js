@@ -1,13 +1,5 @@
 "use strict";
-/*
- * Token estimate without a tokenizer dependency.
- *
- * The constants were fitted against a real tokenizer (o200k_base, the GPT-4o family) on the page maps and the
- * HTML of the local fixture sites, then checked on real pages that took no part in the fit.
- * Measured with bench/calibrate-tokens.js (bench/results/token-estimate.json): the total is within about 5% for
- * page maps and HTML; a single page can be off by about 10%. Other tokenizers (Claude's, for one) count
- * somewhat differently. It is an estimate; the benchmark tables use exact counts.
- */
+// Approximate page map and HTML sizes. Actual token counts depend on the tokenizer.
 function estimateTokens(text) {
   if (!text) return 0;
   let tokens = 0;

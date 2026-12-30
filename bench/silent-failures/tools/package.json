@@ -1,0 +1,11 @@
+{
+  "name": "silent-failure-benchmark-tools",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Competitor versions used by the silent-failure benchmark, installed from npm.",
+  "dependencies": {
+    "@context-dot-dev/blood-browser": "0.1.12",
+    "@playwright/mcp": "0.0.88"
+  }
+}

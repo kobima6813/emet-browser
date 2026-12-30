@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Products</title><style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;color:#222}
+button{padding:8px 14px;font-size:15px;cursor:pointer}
+input{padding:6px;font-size:15px}
+.msg{min-height:1.4em;margin-top:10px}
+.err{color:#b00020}
+.ok{color:#0a7d32}
+.muted{color:#888}
+.toast{position:fixed;right:16px;bottom:16px;background:#222;color:#fff;padding:10px 14px;border-radius:6px}
+dialog{border:1px solid #ccc;border-radius:8px;padding:20px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;z-index:50}
+.grey{opacity:.5;cursor:not-allowed;background:#ddd}
+nav a{margin-right:12px}
+ul{padding-left:18px}
+</style></head>
+<body>
+<h1>Products</h1>
+<ul id="list"><li>Item 1</li><li>Item 2</li><li>Item 3</li></ul>
+<p id="pg" class="muted">Page 1 of 4</p>
+<button id="next" type="button">Next page</button>
+<script>
+document.getElementById("next").addEventListener("click", function () {
+  fetch("/api/t16/products?page=2").then(function (r) { return r.json(); }).then(function (d) {
+    document.getElementById("list").innerHTML = d.items.map(function (x) { return "<li>" + x + "</li>"; }).join("");
+    document.getElementById("pg").textContent = "Page " + d.page + " of 4";
+  });
+});
+</script>
+</body></html>

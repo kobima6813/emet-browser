@@ -15,11 +15,11 @@
 # drives Chromium (page scripts then run inside Chromium, not inside Node).
 #
 # Node's own documentation says the permission model is not a guarantee against malicious code, so read this
-# as "much harder", not "impossible". For hostile pages use --engine chromium or a container. docs/SECURITY.md
-SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
-DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
-TMP="${TMPDIR:-/tmp}"
+# as "much harder", not "impossible". For hostile pages use --engine chromium or a container. See README.md.
 NODE="${EMET_NODE:-node}"
+# Resolve npm symlinks even on macOS versions without GNU readlink -f.
+SELF="$("$NODE" -e 'process.stdout.write(require("node:fs").realpathSync(process.argv[1]))' -- "$0")" || exit 3
+DIR="$(cd "$(dirname "$SELF")/.." && pwd -P)" || exit 3
 
 cmd="$1"
 engine=""
@@ -42,12 +42,45 @@ for a in "$@"; do
 done
 
 # Nothing to lock down: the Chromium engine keeps page scripts inside the browser.
-if [ "$engine" = "chromium" ] || [ "$cmd" = "doctor" ] || [ -z "$cmd" ] || [ "$cmd" = "help" ] || [ "$cmd" = "--help" ] || [ "$cmd" = "--version" ]; then
+if [ "$engine" = "chromium" ] || [ "$cmd" = "check" ] || [ "$cmd" = "setup" ] || [ "$cmd" = "doctor" ] || [ -z "$cmd" ] || [ "$cmd" = "help" ] || [ "$cmd" = "--help" ] || [ "$cmd" = "--version" ]; then
   exec "$DIR/bin/emet" "$@"
+fi
+# Attached to a browser that is already running (--cdp): page scripts stay inside that browser, too.
+for a in "$@"; do
+  case "$a" in --cdp|--cdp=*) echo "[emet-safe] --cdp: the browser is not started by emet, so this run is not confined" >&2; exec "$DIR/bin/emet" "$@" ;; esac
+done
+
+# Saved workflows. Listing, showing, deleting and saving open no page: nothing to lock down. A replay
+# (workflow run) and a save that runs the scenario first (--verify) go through the restricted process, which
+# gets a private copy of the workflow folder; a workflow saved there is copied back afterwards.
+wfsub=""
+wfdir=""
+wfname=""
+if [ "$cmd" = "workflow" ] || [ "$cmd" = "workflows" ]; then
+  wfsub="$2"
+  wfname="$3"
+  verify=""
+  prev=""
+  for a in "$@"; do
+    case "$prev" in --dir) wfdir="$a" ;; esac
+    case "$a" in
+      --dir=*) wfdir="${a#--dir=}" ;;
+      --verify) verify=1 ;;
+    esac
+    prev="$a"
+  done
+  [ -z "$wfdir" ] && wfdir="${EMET_WORKFLOWS:-$HOME/.emet/workflows}"
+  case "$wfsub" in
+    run|replay) : ;;
+    save) [ -z "$verify" ] && exec "$DIR/bin/emet" "$@" ;;
+    *) exec "$DIR/bin/emet" "$@" ;;
+  esac
+  if [ "$wfsub" = "save" ]; then scenario="$4"; fi
 fi
 
 abs() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$(pwd)" "$1" ;; esac; }
 
+TMP="$(cd "${TMPDIR:-/tmp}" && pwd -P)" || exit 3
 WORK="$(mktemp -d "$TMP/emet-safe.XXXXXX")" || exit 3
 trap 'rm -rf "$WORK"' EXIT INT TERM
 
@@ -60,10 +93,22 @@ if [ "$cmd" = "run" ] && { [ "$scenario" = "-" ] || [ -z "$scenario" ]; }; then
   set -- run "$scenario" "$@"
 fi
 
-READ="--allow-fs-read=$DIR --allow-fs-read=$WORK"
-# installed as a dependency: its own dependencies may live one folder up
-case "$DIR" in */node_modules/*) READ="$READ --allow-fs-read=${DIR%/node_modules/*}/node_modules" ;; esac
-if [ -n "$scenario" ]; then READ="$READ --allow-fs-read=$(abs "$scenario")"; fi
+# a scenario on stdin for `workflow save NAME - --verify` is saved first, like the one of `run`
+if [ "$wfsub" = "save" ] && { [ "$scenario" = "-" ] || [ -z "$scenario" ]; }; then
+  cat > "$WORK/scenario.json"
+  scenario="$WORK/scenario.json"
+  shift 3
+  [ $# -gt 0 ] && shift
+  set -- workflow save "$wfname" "$scenario" "$@"
+fi
+# the restricted process works on a copy of the workflow folder
+if [ -n "$wfsub" ]; then
+  mkdir -p "$WORK/workflows"
+  if [ -d "$wfdir" ]; then cp "$wfdir"/*.json "$WORK/workflows/" 2>/dev/null; fi
+  set -- "$@" --dir "$WORK/workflows"
+  # what the restricted process reports as the place of a saved workflow: where it is copied to afterwards
+  EMET_WORKFLOW_HOME="$(abs "$wfdir")"; export EMET_WORKFLOW_HOME
+fi
 
 # extra certificate authorities are public data: copy them where the restricted process can read them
 EXTRA_CA=""
@@ -83,24 +128,32 @@ fi
 if [ -n "$DROP" ]; then CACHE="$TMP/emet-safe-cache-65534"; else CACHE="$TMP/emet-safe-cache-$(id -u)"; fi
 mkdir -p "$CACHE" 2>/dev/null && chmod 700 "$CACHE" 2>/dev/null
 if [ -n "$DROP" ]; then chown 65534:65534 "$CACHE" 2>/dev/null; fi
-PERM="--permission $READ --allow-fs-read=$CACHE --allow-fs-write=$WORK --allow-fs-write=$CACHE"
-[ -n "$EMET_SAFE_DEBUG" ] && echo "[emet-safe] restricted stage: ${DROP:+as nobody, }$PERM" >&2
-
 run_restricted() {
+  # Keep each permission in one argument, including when the installation or scenario path contains spaces.
+  set -- --permission "--allow-fs-read=$DIR" "--allow-fs-read=$WORK" "--allow-fs-read=$CACHE" \
+    "--allow-fs-write=$WORK" "--allow-fs-write=$CACHE" "$DIR/bin/emet" "$@"
+  case "$DIR" in */node_modules/*) set -- "--allow-fs-read=${DIR%/node_modules/*}/node_modules" "$@" ;; esac
+  if [ -n "$scenario" ]; then set -- "--allow-fs-read=$(abs "$scenario")" "$@"; fi
+  [ -n "$EMET_SAFE_DEBUG" ] && echo "[emet-safe] restricted stage: ${DROP:+as nobody, }--permission" >&2
   # shellcheck disable=SC2086
   $DROP env -i PATH="$PATH" HOME="$WORK" TMPDIR="$WORK" LANG="${LANG:-C.UTF-8}" \
     ${HTTPS_PROXY:+HTTPS_PROXY="$HTTPS_PROXY"} ${HTTP_PROXY:+HTTP_PROXY="$HTTP_PROXY"} ${NO_PROXY:+NO_PROXY="$NO_PROXY"} \
     ${https_proxy:+https_proxy="$https_proxy"} ${http_proxy:+http_proxy="$http_proxy"} ${no_proxy:+no_proxy="$no_proxy"} \
-    ${EXTRA_CA:+NODE_EXTRA_CA_CERTS="$EXTRA_CA"} \
+    ${EXTRA_CA:+NODE_EXTRA_CA_CERTS="$EXTRA_CA"} ${EMET_WORKFLOW_HOME:+EMET_WORKFLOW_HOME="$EMET_WORKFLOW_HOME"} \
     EMET_COMPILE_CACHE="$CACHE" EMET_NO_REEXEC=1 EMET_RESTRICTED=1 \
-    "$NODE" --experimental-vm-modules --no-warnings $PERM "$DIR/bin/emet" "$@"
+    "$NODE" --experimental-vm-modules --no-warnings "$@"
 }
 
 if [ "$cmd" != "run" ] || [ "$engine" = "light" ]; then
-  # open / serve / run --engine light: one restricted process, light engine only
-  if [ -n "$engine" ]; then run_restricted "$@"; else run_restricted "$@" --engine light; fi
+  # open / serve / workflow / run --engine light: one restricted process, light engine only
+  if [ -n "$engine" ] || [ "$cmd" = "mcp" ]; then run_restricted "$@"; else run_restricted "$@" --engine light; fi
   code=$?
   if [ -n "$out" ] && [ "$code" -le 1 ]; then :; fi
+  # a workflow that was saved in the private copy goes to where workflows are kept
+  if [ "$wfsub" = "save" ] && [ "$code" = "0" ] && [ -s "$WORK/workflows/$wfname.json" ]; then
+    mkdir -p "$wfdir" 2>/dev/null && chmod 700 "$wfdir" 2>/dev/null
+    cp "$WORK/workflows/$wfname.json" "$wfdir/$wfname.json" && chmod 600 "$wfdir/$wfname.json"
+  fi
   exit $code
 fi
 

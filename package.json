@@ -1,46 +1,43 @@
 {
   "name": "emet-browser",
-  "version": "0.4.0",
-  "description": "A local, honest browser for AI agents: it verifies that each action really happened on the server, returns compact page maps, and uses a light engine with Chromium fallback.",
+  "version": "1.0.3",
+  "description": "A dual-engine browser for AI agents with page maps, action verification, reusable workflows and an MCP server.",
   "main": "src/index.js",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "dependencies": {
-    "jsdom": "^31.3.0"
+    "jsdom": "31.3.0",
+    "smol-toml": "1.9.1"
   },
   "bin": {
     "emet": "bin/emet",
+    "emet-browser": "bin/emet",
     "emet-safe": "bin/emet-safe"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
-  "devDependencies": {
-    "alpinejs": "^3.17.6",
-    "esbuild": "^0.28.2",
-    "gpt-tokenizer": "^4.1.2",
-    "htmx.org": "^2.0.11",
-    "jquery": "^3.8.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "svelte": "^5.63.0",
-    "vue": "^3.5.48"
-  },
   "scripts": {
     "test": "node test/run.js",
-    "test:all": "node test/run.js --all",
-    "bench": "node bench/summarize.js",
-    "fixtures": "node fixtures/server.js 8765",
-    "benchmark": "node benchmark/run.js"
+    "test:all": "node test/run.js --all && npm run check:public",
+    "check:public": "node scripts/check-public.js",
+    "prepublishOnly": "npm run check:public"
   },
   "files": [
-    "bin",
-    "src",
-    "docs",
-    "benchmark",
+    "bin/emet",
+    "bin/emet-safe",
+    "bin/emet.cmd",
+    "src/**/*.js",
+    "docs/*.md",
+    "examples/draft.json",
     "README.md",
-    "README.he.md",
+    "SKILL.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE",
+    "assets/hero.png",
+    "examples/silent-failure-demo.js",
+    "examples/github-action-qa.yml",
+    "examples/github-action-qa-scenario.json"
   ],
   "author": "Yackov Mozgori (K2N Labs)",
   "repository": {
@@ -57,6 +54,8 @@
     "browser-automation",
     "headless",
     "agent-verification",
-    "jsdom"
+    "jsdom",
+    "mcp",
+    "workflows"
   ]
 }

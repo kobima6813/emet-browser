@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sign up</title><style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;color:#222}
+button{padding:8px 14px;font-size:15px;cursor:pointer}
+input{padding:6px;font-size:15px}
+.msg{min-height:1.4em;margin-top:10px}
+.err{color:#b00020}
+.ok{color:#0a7d32}
+.muted{color:#888}
+.toast{position:fixed;right:16px;bottom:16px;background:#222;color:#fff;padding:10px 14px;border-radius:6px}
+dialog{border:1px solid #ccc;border-radius:8px;padding:20px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;z-index:50}
+.grey{opacity:.5;cursor:not-allowed;background:#ddd}
+nav a{margin-right:12px}
+ul{padding-left:18px}
+</style></head>
+<body>
+<h1>Sign up</h1>
+<form id="f" novalidate>
+<label for="e">Email address</label> <input id="e" name="email">
+<button type="submit">Create account</button>
+</form>
+<p id="m" class="msg"></p>
+<script>
+document.getElementById("f").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var v = document.getElementById("e").value, m = document.getElementById("m");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { m.textContent = "Error: invalid email address"; m.className = "msg err"; }
+  else { m.textContent = "Welcome! Your account was created."; m.className = "msg ok"; }
+});
+</script>
+</body></html>

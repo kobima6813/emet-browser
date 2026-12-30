@@ -6,7 +6,7 @@ async function typeText(ref, args, input) {
   const start = await input.begin(ref);
   if (!start) return { performed: false, error: "stale_reference" };
   const before = start.before;
-  const result = { performed: true, typing: true, before };
+  const result = { performed: true, typing: true, search: start.search, before };
   let field = await input.current(ref, start.search);
   if (field && field.switched && field.value && field.value !== before) return { ...result, interrupted: true };
   if (args.clear && field && field.value) {

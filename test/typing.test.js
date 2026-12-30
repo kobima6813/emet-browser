@@ -99,6 +99,15 @@ add("deferred first-input mount", search, `
     q.outerHTML = '${suggest}';
     document.querySelector("#live").focus();
   }, 12);`);
+add("a shorter timer fires before the first-input mount", search, `
+  q.oninput = () => {
+    q.oninput = null;
+    setTimeout(() => { output.textContent = "Ready"; }, 1);
+    setTimeout(() => {
+      q.outerHTML = '${suggest}';
+      document.querySelector("#live").focus();
+    }, 20);
+  };`);
 add("unrelated prefilled search is not erased", search + '<input id="live" type="search" value="unchanged">', `
   q.onfocus = () => document.querySelector("#live").focus();`, { reject: true, actual: "unchanged" });
 add("a hidden replacement cannot confirm typing", search, `
@@ -116,7 +125,7 @@ add("transferred editor rejects a partial result", search, `
 
 // Exercise the real Chromium command builder without needing a browser for the light test suite.
 // This checks the protocol calls only. --chromium runs all the fixtures in an actual browser.
-async function checkInputCommands() {
+async function checkInputCommands(deferred) {
   const { JSDOM } = require("jsdom");
   const { install } = require("../src/inpage/agent");
   const dom = new JSDOM(search);
@@ -127,26 +136,34 @@ async function checkInputCommands() {
   let changes = 0;
   doc.addEventListener("change", () => { changes++; });
   engine.call = (name, ...args) => api[name](...args);
-  engine._rec = async () => -1;
+  const mount = () => {
+    doc.querySelector("#q").outerHTML = suggest;
+    doc.querySelector("#live").focus();
+  };
+  // A timer can be due in Chromium while its callback is still queued. Model the
+  // callback running on the next poll, independently of the test machine's clock.
+  let queued = false;
+  engine._rec = async () => {
+    if (queued) { queued = false; mount(); }
+    else if (deferred && doc.activeElement.value === "a") { queued = true; return 0; }
+    return -1;
+  };
   engine.send = async (method, params) => {
     assert.equal(method, "Input.dispatchKeyEvent");
     if (params.type !== "keyDown") return;
-    presses.push(params.key);
     const el = doc.activeElement;
+    presses.push([el.id, params.key]);
     el.value += params.text;
-    if (el.id === "q") {
-      el.outerHTML = suggest;
-      doc.querySelector("#live").focus();
-    }
+    if (el.id === "q" && !deferred) mount();
   };
   try {
     const ref = api.resolve("#q").ref;
     const result = await engine.perform("type", ref, { text: "a b" });
-    assert.deepEqual(presses, ["a", " ", "b"]);
+    assert.deepEqual(presses, [["q", "a"], ["live", " "], ["live", "b"]]);
     assert.equal(changes, 1);
     assert.equal(result.after, "a b");
     assert.equal(api.typingTarget(ref, true).state.value, "a b");
-    console.log("ok   Chromium input commands (simulated transport)");
+    console.log("ok   Chromium input commands (simulated transport, " + (deferred ? "queued" : "immediate") + " mount)");
   } finally {
     dom.window.close();
   }
@@ -167,12 +184,17 @@ const server = http.createServer((req, res) => {
 });
 server.listen(0, "127.0.0.1", async () => {
   const engine = process.argv.includes("--chromium") ? new ChromiumEngine() : new LightEngine();
-  const session = new Session(engine);
   let passed = 0;
   try {
-    if (engine.kind === "light") await checkInputCommands();
+    if (engine.kind === "light") {
+      await checkInputCommands(false);
+      await checkInputCommands(true);
+    }
     if (engine.start) await engine.start();
     for (const [index, tc] of cases.entries()) {
+      // Independent fixtures share an engine and POST counter endpoint. Start
+      // each with its own submission history, matching the per-case counter.
+      const session = new Session(engine);
       writes = 0;
       try {
         const nav = await session.step({ goto: `http://127.0.0.1:${server.address().port}/${index}` });

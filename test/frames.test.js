@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
 
 async function interactive(url, steps) {
   const cli = path.resolve(__dirname, "../bin/emet");
-  // For the guard test, advertise an existing path even on a light-only host.
+  // For the replay test, advertise an existing path even on a light-only host.
   // There must be no launch after an earlier write.
   const args = browser ? [] : ["--chrome", cli];
   const child = spawn(process.execPath, ["--experimental-vm-modules", "--no-warnings", cli, "serve", ...args],

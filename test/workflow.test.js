@@ -1,4 +1,5 @@
 "use strict";
+// Check transitions of a local multi-step form, including accidental resets after submission.
 // node --experimental-vm-modules test/workflow.test.js [--chromium]
 const assert = require("node:assert/strict");
 const http = require("node:http");

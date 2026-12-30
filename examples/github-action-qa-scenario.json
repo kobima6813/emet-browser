@@ -1,0 +1,9 @@
+{
+  "name": "settings-save",
+  "url": "http://localhost:3000/settings",
+  "steps": [
+    { "fill": { "target": "label=Display name", "value": "QA check" } },
+    { "click": "role=button[name=Save]" },
+    { "expect": { "text": "Saved" } }
+  ]
+}

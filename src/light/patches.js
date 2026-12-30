@@ -1,9 +1,8 @@
 "use strict";
 
 // V8's script compilation cache keeps every compiled page script alive, and through Node's per-script
-// import() registry that pins the whole page it ran in. In a long session that is a leak of 1-2 MB per
-// navigation (measured with bench/soak.js). Pages are compiled once per visit, so the cache buys nothing
-// here; turning it off makes the heap flat without a measurable change in navigation time.
+// import() registry that pins the whole page it ran in. Pages are compiled
+// once per visit, so disable the cache to avoid retaining prior pages.
 try {
   require("node:v8").setFlagsFromString("--no-compilation-cache");
 } catch {
@@ -29,16 +28,20 @@ const dep = (name) => require(require.resolve(name, { paths: [jsdomRoot] }));
 
 const whatwgURL = dep("whatwg-url");
 
+// jsdom always appends undici's default decoder to its own resource
+// dispatcher. It skips HTTP errors and preserves Content-Encoding even
+// after decoding a successful response. Decode only the skipped bodies here
+// so XHR (including the sync worker) never inflates a response twice.
+const decodeHttpErrors = dep("undici").interceptors.decompress({
+  preserveHeaders: true,
+  skipErrorResponses: false,
+  skipStatusCodes: Array.from({ length: 200 }, (_, i) => 200 + i),
+});
+
 // ---------------------------------------------------------------------------------------------------------
-// Synchronous XMLHttpRequest. jsdom runs it in a worker thread with a plain `new JSDOM()`: none of this
-// file's rules exist there, so a page could read file: URLs with a synchronous request (0.1.0 did not see
-// that), and the request ignored the configured proxy and block list.
-//
-// From 0.2.0 jsdom's worker is never started. Where jsdom asks for it, it gets a bridge to our own worker
-// (sync-xhr-worker.js), which loads this file first, so the same rules hold in its thread, and which uses
-// the engine's proxy and block list. The bridge also bounds how long the main thread can stay blocked.
-// This has to be in place before jsdom is loaded: jsdom takes `Worker` from the module once, when its
-// XMLHttpRequest code is first required.
+// Synchronous XMLHttpRequest. Use a worker that enforces the same file
+// access restrictions, proxy and block list as asynchronous requests.
+// This bridge must be installed before jsdom captures Worker at load time.
 const workerThreads = require("node:worker_threads");
 const JSDOM_SYNC_WORKER = path.join(jsdomRoot, "lib/jsdom/living/xhr/xhr-sync-worker.js");
 const OUR_SYNC_WORKER = path.join(__dirname, "sync-xhr-worker.js");
@@ -69,8 +72,10 @@ function configureSyncNetwork(cfg) {
 }
 function startSyncWorker() {
   const state = new Int32Array(new SharedArrayBuffer(4));
+  const env = { ...process.env };
+  delete env.EMET_CLOUD_API_KEY;
   // throws ERR_ACCESS_DENIED when the process may not start workers (restricted mode); the caller reports that
-  const worker = new OriginalWorker(OUR_SYNC_WORKER, { workerData: { emetSyncWorker: true, proxy: syncNetwork.proxy, block: syncNetwork.block, state: state.buffer } });
+  const worker = new OriginalWorker(OUR_SYNC_WORKER, { env, workerData: { emetSyncWorker: true, proxy: syncNetwork.proxy, block: syncNetwork.block, state: state.buffer } });
   const entry = { worker, state };
   worker.unref();
   const gone = () => {
@@ -244,6 +249,25 @@ const jsdom = require("jsdom");
 const idl = require(path.join(jsdomRoot, "lib/generated/idl/webidl2js-api.js"));
 const eventsHelper = lib("living/helpers/events.js");
 
+// jsdom does not enforce iframe sandbox tokens, and ignores srcdoc in
+// favour of src. Do not fetch the fallback URL or execute sandboxed code
+// with the parent page's privileges. Auto mode can use Chromium instead.
+const FrameImpl = lib("living/nodes/HTMLFrameElement-impl.js").implementation;
+for (const method of ["_htmlElementPostConnectionSteps", "_htmlElementAttributeChangeSteps"]) {
+  const original = FrameImpl.prototype[method];
+  FrameImpl.prototype[method] = function (...args) {
+    const view = this._ownerDocument?._defaultView;
+    const hook = getHooks(view)?.onSkippedFrame || getHooks(view?.top)?.onSkippedFrame;
+    if (hook && (this.hasAttribute("sandbox") || this.hasAttribute("srcdoc"))) {
+      if (this.isConnected) hook();
+      // Keep the normal same-origin about:blank document available for
+      // parents that populate it themselves. Chromium renders srcdoc itself.
+      if (this.hasAttribute("sandbox") || this.getAttribute("src")) return;
+    }
+    return original.apply(this, args);
+  };
+}
+
 // 1b. target=_blank and named targets open in the same tab (single-tab agent browser), flagged.
 for (const implPath of ["living/nodes/HTMLAnchorElement-impl.js", "living/nodes/HTMLAreaElement-impl.js"]) {
   let Impl;
@@ -397,6 +421,8 @@ ScriptImpl.prototype._prepare = function (parserSignal) {
   const document = this._ownerDocument;
   const window = document && document._defaultView;
   const h = getHooks(window);
+  // Classic and module elements both pass through this preparation hook.
+  if (h?.blocksScriptElements) return undefined;
   if (!h || !h.modules) return origPrepare.call(this, parserSignal);
 
   if (type === "importmap") {
@@ -533,6 +559,10 @@ JSDOMDispatcher.prototype.dispatch = function (opts, handler) {
       opts = { ...opts, opaque: { ...opaque, preflight: { unsafeHeaders: ["content-type"] } } };
     }
   }
+  // jsdom copies the opaque metadata across HTTP redirects. A 303 can turn
+  // a POST into a GET whose response is still the answer to that write.
+  if (opaque && !/^(GET|HEAD|OPTIONS)$/i.test(opts.method || "GET"))
+    opts = { ...opts, opaque: { ...opts.opaque, emetWrite: urlString } };
   return origDispatch.call(this, opts, handler);
 };
 const dispatchHooks = new WeakMap();
@@ -561,9 +591,9 @@ XHRImpl.prototype.send = function (body) {
   if (scheme !== "http" && scheme !== "https" && scheme !== "data") refuse = `a synchronous request to a ${scheme || "non-web"}: URL is not allowed`;
   let handle = null;
   if (!refuse && h && h.onSyncXHR) {
-    const verdict = h.onSyncXHR(info);
-    if (verdict && verdict.refuse) refuse = verdict.refuse;
-    else handle = verdict;
+    const request = h.onSyncXHR(info);
+    if (request?.refuse) refuse = request.refuse;
+    else handle = request;
   }
   if (refuse) {
     if (h && h.onSyncXHRRefused) h.onSyncXHRRefused(info, refuse);
@@ -571,12 +601,12 @@ XHRImpl.prototype.send = function (body) {
   }
   try {
     const out = origXHRSend.call(this, body);
-    if (handle && handle.done) handle.done(Number(this.status) || 0, null);
+    if (handle && handle.done) handle.done(Number(this.status) || 0, null, this._responseHeaders?.get("content-type"), this._responseBytes);
     return out;
   } catch (e) {
     if (handle && handle.done) handle.done(0, String((e && e.message) || e));
     if (e && e.code === "ERR_ACCESS_DENIED") {
-      // restricted mode (bin/emet-safe): the process may not start worker threads
+      // Restricted processes may be unable to start worker threads.
       if (h && h.onSyncXHRUnavailable) h.onSyncXHRUnavailable(info);
       throw DOMExceptionIDL.create(window, ["synchronous requests are not available in restricted mode", "NetworkError"]);
     }
@@ -620,4 +650,5 @@ module.exports = {
   allowFileFor,
   importGuard,
   configureSyncNetwork,
+  decodeHttpErrors,
 };

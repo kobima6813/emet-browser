@@ -1,4 +1,7 @@
 "use strict";
+const { provenance } = require("./page-data");
+const { prepareReader, watchCollections } = require("./persistence");
+const { withTimeout } = require("./timeout");
 /*
  * Session: engine-agnostic verified actions.
  *
@@ -11,8 +14,9 @@
  *   no_effect  it was performed and nothing observable happened
  *   failed     it was performed and the outcome is an error (error page, validation, exception, failed request…)
  */
-const { classifyPage, sentiment, isLoadingText } = require("./classify");
+const { classifyPage, sentiment, isLoadingText } = require("./navigation-state");
 const { estimateTokens } = require("./tokens");
+const { isWrite, completedWrite, signInAnswer, pendingBackground, failedTelemetry, requestEvidence, unresolved, incompleteReason, rollback } = require("./outcome");
 const { WorkflowTracker } = require("./workflow");
 
 const stripRefs = (l) => l.replace(/@\d+/g, "@");
@@ -247,6 +251,26 @@ function repeatsTheControl(controlName, words, text) {
   return words.every(same);
 }
 
+const describeRequest = n => n.method + " " + short(pathOf(n.url), 100);
+const describeFailure = n => describeRequest(n) + " → " + (n.error || "HTTP " + n.status);
+const actionRequest = n => n.kind === "xhr" || n.kind === "fetch" || n.kind === "document";
+
+// Only shorten a noisy wait after the same control is usable on two separate
+// observations. A real request gets its normal time to finish. The final probe
+// must still confirm this exact ref, and all normal failure checks still run.
+function watchLauncher(engine, launcher, mark) {
+  let previous = null, next = 0;
+  return async () => {
+    if (performance.now() < next) return null;
+    const { net } = await engine.logsSince(mark);
+    const waiting = net.some(n => n.seq > mark && !n.done && !n.blocked && actionRequest(n) && !pendingBackground(n));
+    const current = waiting ? null : await engine.call("openedControl", launcher);
+    next = performance.now() + 75;
+    if (current && current === previous) return current;
+    previous = current;
+    return null;
+  };
+}
 const ACTION_ALIASES = { navigate: "goto", open: "goto", tap: "click", input: "fill", enter: "fill", choose: "select", key: "press", "wait_for": "wait", sleep: "wait", assert: "expect", "accept_cookies": "dismiss_consent", consent: "dismiss_consent" };
 const KNOWN = new Set(["goto", "click", "dblclick", "rightclick", "fill", "type", "clear", "select", "check", "uncheck", "press", "hover", "focus", "scroll", "submit", "wait", "back", "forward", "reload", "extract", "expect", "dismiss_consent", "snapshot"]);
 
@@ -282,10 +306,13 @@ function normalizeStep(step) {
   return s;
 }
 
+
 class Session {
   constructor(engine, options = {}) {
     this.engine = engine;
     this.options = { strict: false, mapChars: 0, stepTimeoutMs: 15000, ...options };
+    this.options.persist ??= options.persist_check;
+    this.options.persistRequired ??= options.persist_required;
     this.nav = null; // last navigation outcome
     this.steps = [];
     this.workflow = new WorkflowTracker();
@@ -303,12 +330,13 @@ class Session {
     return (await this._assessPage()).state;
   }
 
-  async _assessPage(workflow = false, reply = false) {
-    const info = await this.engine.pageInfo();
+  async _assessPage(workflow = false, reply = false, info = null) {
+    info ||= await this.engine.pageInfo({ title: false });
     if (!info) return { state: { kind: "no_page" } };
+    if (info.navigationError) return { state: classifyPage(info) };
     let signals = null;
     try {
-      signals = await this.engine.call("pageSignals", { workflow, reply });
+      signals = await this.engine.call("pageSignals", { workflow, reply, checkLoading: !workflow });
     } catch (e) {
       return { state: { kind: "unknown", detail: String(e.message || e) } };
     }
@@ -316,19 +344,30 @@ class Session {
   }
 
   async observe(opts = {}) {
-    const info = await this.engine.pageInfo();
-    if (!info) return { url: null, title: "", state: { kind: "no_page" }, map: "" };
     const mode = opts.map === undefined ? "full" : opts.map;
-    const state = await this.pageState();
-    let map = "";
-    let snap = { interactive: 0, truncated: false, lines: 0 };
-    if (mode !== "none") {
-      snap = await this.engine.call("snapshot", { mode, maxChars: opts.maxChars || this.options.mapChars || 0, links: opts.links || "auto" });
-      map = snap.text;
+    const combined = mode !== "none" && this.engine.has?.("observePage");
+    const info = await this.engine.pageInfo({ title: !combined });
+    if (!info) return { url: null, title: "", state: { kind: "no_page" }, map: "" };
+    const options = { mode, maxChars: opts.maxChars || this.options.mapChars || 0, links: opts.links || "auto" };
+    let title = info.title, html;
+    let state, snap = { text: "", interactive: 0, truncated: false, lines: 0 };
+    if (info.navigationError) {
+      state = classifyPage(info);
+    } else if (combined) {
+      const observation = await this.engine.call("observePage", { ...options, includeHtml: opts.sizes !== false });
+      title = observation.title ?? title;
+      html = observation.html;
+      state = classifyPage(info, observation.signals);
+      if (opts.onAudit) opts.onAudit(observation.signals.contentAudit);
+      snap = observation.snap;
+    } else {
+      state = (await this._assessPage(false, false, info)).state;
+      if (mode !== "none") snap = await this.engine.call("snapshot", options);
     }
-    const out = { url: info.url, title: info.title, http_status: info.status, state, map, interactive: snap.interactive, truncated: Boolean(snap.truncated) };
+    const map = snap.text;
+    const out = { provenance: provenance(info.url, "url", "title", "map", ...(opts.keepHtml ? ["html"] : [])), url: info.url, title, http_status: info.status, state, map, interactive: snap.interactive, truncated: Boolean(snap.truncated) };
     if (opts.sizes !== false) {
-      const html = await this.engine.call("outerHTML");
+      html ??= info.navigationError ? "" : await this.engine.call("outerHTML");
       const htmlBytes = Buffer.byteLength(html);
       const mapBytes = Buffer.byteLength(map);
       const htmlTokens = estimateTokens(html);
@@ -346,22 +385,56 @@ class Session {
   }
 
   async extract(spec) {
-    const raw = await this.engine.call("extract", spec);
+    const info = await this.engine.pageInfo({ title: false });
+    const pageUrl = info?.url;
+    // A failed navigation may have kept the old document alive. Never
+    // attribute data from that document to the URL we tried to open.
+    const error = info?.navigationError;
+    const raw = error ? Object.fromEntries(Object.keys(spec).map(key =>
+      [key, { found: false, value: null, reason: error.code, error: error.message }])) :
+      await this.engine.call("extract", spec);
+    const missing = Object.values(raw).filter(v => !v.found && v.reason !== "not_visible" && !v.error);
+    const issue = missing.length && this.engine.frameIssue?.();
+    if (issue) for (const item of missing) Object.assign(item, { reason: issue.code, error: issue.message });
+    for (const item of Object.values(raw)) {
+      if (item && typeof item === "object") item.provenance = provenance(pageUrl, "value");
+    }
     return raw;
   }
 
   // ------------------------------------------------------------------ step entry point
-  async step(input) {
+  // Keep input, network observations and outcome verification for each action together.
+  step(input) {
+    const run = () => this._step(input);
+    const next = (this._queue || Promise.resolve()).then(run, run);
+    this._queue = next.then(() => {}, () => {});
+    return next;
+  }
+
+  async _step(input) {
+    // The temporary reader is normally consumed by verifySave. A failed
+    // action, skipped comparison or thrown expectation can leave one unused.
+    const evidence = {};
+    try {
+      return await this._recordStep(input, evidence);
+    } finally {
+      if (evidence.reader) await withTimeout(evidence.reader.then(reader => reader?.dispose()), 500).catch(() => {});
+    }
+  }
+
+  async _recordStep(input, evidence) {
     const step = normalizeStep(input);
     const t0 = Date.now();
     const rec = { index: this.steps.length, action: step.action, status: "failed", reason: null, verified: false };
     if (step.target !== undefined) rec.target = step.target;
     if (step.note) rec.note = step.note;
+    // Reuse the action probes and scoped requests. Keep this evidence out of
+    // step history, since the probes can contain unrelated page data.
     try {
       if (!step.action || !KNOWN.has(step.action)) {
         rec.reason = { code: "unknown_action", message: `unknown action ${JSON.stringify(input).slice(0, 120)}` };
       } else {
-        await this._dispatch(step, rec);
+        await this._dispatch(step, rec, evidence);
       }
     } catch (e) {
       rec.status = "failed";
@@ -381,12 +454,22 @@ class Session {
       rec.note = (rec.note ? rec.note + "; " : "") + "no observable effect (allowed by scenario)";
     }
     if (step.optional) rec.optional = true;
+    // Compute the page diff and check persistence when requested.
+    try {
+      await this._afterStep(step, rec, evidence);
+    } catch (e) {
+      (rec.warnings = rec.warnings || []).push("after-step checks failed: " + String((e && e.message) || e).slice(0, 160));
+    }
     rec.ms = Date.now() - t0;
-    this.steps.push(rec);
-    return rec;
+    // A VM-created array (e.g. matches, selected options or validation
+    // messages) can otherwise retain its entire closed jsdom window via
+    // its prototype for as long as the session keeps its workflow history.
+    const result = this.engine.kind === "light" ? structuredClone(rec) : rec;
+    this.steps.push(result);
+    return result;
   }
 
-  async _dispatch(step, rec) {
+  async _dispatch(step, rec, evidence) {
     if (["goto", "back", "forward", "reload"].includes(step.action)) this.workflow.reset();
     switch (step.action) {
       case "goto":
@@ -406,18 +489,20 @@ class Session {
         rec.status = "ok";
         rec.verified = true;
         rec.map = o.map;
+        rec.provenance = provenance(o.url, "map");
         return undefined;
       }
       case "dismiss_consent":
         return this._consent(step, rec);
       default:
-        return this._act(step, rec);
+        return this._act(step, rec, evidence);
     }
   }
 
   // ------------------------------------------------------------------ navigation
   async _judgeNavigation(nav, rec, { formSubmit = false, before = null, requested = null, allowLoginRedirect = false, control = null, step = null, allowPageErrors = false } = {}) {
     this.nav = nav;
+    this.navigationAudit = null;
     const effect = rec.effect || (rec.effect = {});
     effect.navigation = { url: nav.url, status: nav.status, via: nav.source, chain: nav.chain && nav.chain.length > 1 ? nav.chain : undefined, new_tab_opened_in_place: nav.newTab || undefined, ms: nav.ms };
     if (nav.download) {
@@ -437,8 +522,9 @@ class Session {
     }
     if (nav.error || !nav.committed) {
       rec.status = "failed";
-      rec.verified = true;
+      rec.verified = nav.error?.code !== "timeout";
       rec.reason = { code: (nav.error && nav.error.code) || "navigation_failed", message: (nav.error && nav.error.message) || "navigation did not produce a page", url: nav.url };
+      rec.page_state = classifyPage({ status: nav.status, navigationError: rec.reason });
       effect.summary = "navigation failed: " + rec.reason.message;
       return;
     }
@@ -448,10 +534,11 @@ class Session {
        (step.action === "press" && /^Enter$/i.test(step.key)) ||
        (control?.role === "link" && STARTS_WITH_ACTION.test(control.name || "")));
     const { state, signals: sig } = await this._assessPage(byAction, checkReply);
+    this.navigationAudit = sig?.contentAudit ? structuredClone(sig.contentAudit) : null;
     rec.page_state = state;
     rec.verified = true;
     if (nav.settle && nav.settle.settled === false) (rec.warnings = rec.warnings || []).push(`page did not become quiet within the time limit (${JSON.stringify(nav.settle.pending || {})}); snapshot may be incomplete`);
-    if (byAction && !sig) {
+    if (!sig) {
       rec.status = "failed";
       rec.verified = false;
       rec.reason = { code: "navigation_unverified", message: "could not inspect the page reached by the action", url: nav.url };
@@ -529,6 +616,19 @@ class Session {
         }
       }
     }
+    if (rec.status === "ok" && !byAction && sig?.busy?.length) {
+      (rec.signals ||= {}).still_busy = sig.busy.slice(0, 4);
+      return unresolved(rec, "the destination is still working: " + sig.busy.slice(0, 2).join(", "));
+    }
+    // The requested effect of opening a URL is a usable document. Network
+    // quiet is useful context, but ads or analytics may keep the page active.
+    // An action reaching this page still needs a separate outcome check.
+    if (rec.status === "ok" && !byAction && nav.settle?.settled === false) {
+      const usable = sig.interactive > 0 || sig.textLength > 0;
+      if (!requested || !usable || nav.settle.reason !== "timeout" || nav.settle.pending?.document) {
+        return unresolved(rec, "the destination did not settle before the observation window ended");
+      }
+    }
     effect.summary = `${rec.status === "ok" ? "navigated to" : "landed on"} ${pathOf(nav.url)} (HTTP ${nav.status})`;
   }
 
@@ -538,7 +638,7 @@ class Session {
       rec.reason = { code: "bad_step", message: "goto needs a url" };
       return;
     }
-    const info = await this.engine.pageInfo();
+    const info = await this.engine.pageInfo({ title: false });
     try {
       url = new URL(url, info ? info.url : undefined).href;
     } catch {
@@ -555,8 +655,45 @@ class Session {
       rec.reason = { code: "invalid_url", message: `cannot open ${url.split(":")[0]}: URLs` };
       return;
     }
+    // Snapshot browsers serve only the previous document. Release one before
+    // a new explicit navigation, starting it again only on actual cover risk.
+    if (this.layout?.engine) await this.layout.close();
+    const mark = await this.engine.mark();
     const nav = await this.engine.navigate({ url, method: "GET", source: "goto" });
     await this._judgeNavigation(nav, rec, { requested: url, allowLoginRedirect: Boolean(step.allow_login_redirect) });
+    // A script may write while loading the document. Read-only background
+    // requests that predate the next action cannot decide its outcome.
+    if (rec.status === "ok" && this.engine.lastWriteSeq > mark) {
+      const logs = await this.engine.logsSince(mark);
+      const writes = logs.net.filter(n => n.seq > mark && (isWrite(n) || n.redirectedWrite) &&
+        (n.kind === "fetch" || n.kind === "xhr" || n.kind === "document"));
+      const { failed, pending, unchecked } = requestEvidence(writes, describeRequest);
+      // Opening a page asks for the page. A background write of its own that met a sign-in form is told, not judged.
+      const walls = writes.filter(n => signInAnswer(n));
+      if (walls.length) {
+        (rec.signals ||= {}).sign_in_response = walls.slice(0, 3).map(n => describeRequest(n) + " → " + signInAnswer(n));
+        (rec.warnings ||= []).push("a background write during page load was answered with a sign-in page: " + rec.signals.sign_in_response[0]);
+      }
+      if (failed.length && !step.allow_request_errors) {
+        (rec.signals ||= {}).request_errors = failed.slice(0, 5);
+        rec.status = "failed";
+        rec.reason = { code: "request_failed", message: failed.slice(0, 3).join(" | ") };
+        rec.effect.summary = rec.reason.message;
+      } else if (unchecked.length) {
+        (rec.signals ||= {}).unchecked_responses = unchecked.slice(0, 5);
+        unresolved(rec, "could not verify a write during page load: " + unchecked[0]);
+      } else if (pending.length) {
+        (rec.signals ||= {}).pending_requests = pending.slice(0, 5);
+        // Background work during an open cannot prove anything about a later
+        // action. A document submission itself must still finish. All writes
+        // continue to block automatic replay, even if they are only telemetry.
+        if (writes.some(n => n.kind === "document" && (!n.done || n.canceled))) {
+          unresolved(rec, "could not verify a submission during page load: " + pending[0]);
+        } else {
+          (rec.warnings ||= []).push("the page opened with unfinished background requests: " + pending.slice(0, 3).join(" | "));
+        }
+      }
+    }
   }
 
   async _history(step, rec) {
@@ -622,7 +759,9 @@ class Session {
     const info = await this.engine.pageInfo();
     const url = info ? info.url : "";
     for (const [key, want] of Object.entries(conditions)) {
-      if (key === "url_contains") {
+      if (info?.navigationError && !["url", "url_contains", "url_matches", "state"].includes(key)) {
+        failures.push(key + ": " + info.navigationError.message);
+      } else if (key === "url_contains") {
         if (!url.includes(want)) failures.push(`url ${url} does not contain ${JSON.stringify(want)}`);
       } else if (key === "url_matches") {
         if (!new RegExp(want).test(url)) failures.push(`url ${url} does not match /${want}/`);
@@ -683,8 +822,32 @@ class Session {
     if (hidden.length) (rec.warnings = rec.warnings || []).push(`no visible content for: ${hidden.join(", ")} (the element exists but is hidden)`);
     if (missing.length && !step.allow_missing) {
       rec.status = "failed";
-      rec.reason = { code: "not_found", message: "nothing extracted for: " + missing.map((k) => k + (res[k].reason === "not_visible" ? " (hidden)" : "")).join(", ") };
+      const inaccessible = missing.map(k => res[k]).find(item => item.reason === "frame_inaccessible");
+      rec.reason = inaccessible ? { code: "frame_inaccessible", message: inaccessible.error || "cannot inspect a frame on this page" }
+        : { code: "not_found", message: "nothing extracted for: " + missing.map((k) => k + (res[k].reason === "not_visible" ? " (hidden)" : "")).join(", ") };
     } else rec.status = "ok";
+  }
+
+  async _consent(step, rec) {
+    const consent = await this.engine.call("consent");
+    if (!consent.present) {
+      rec.already = true;
+      rec.verified = true;
+      rec.status = "ok";
+      rec.effect = { summary: "no consent notice is visible" };
+      return;
+    }
+    const target = consent.reject || (step.allow_accept && consent.accept);
+    if (!target) {
+      rec.status = "blocked";
+      rec.reason = { code: "consent_wall", message: "could not identify a consent choice allowed by this step" };
+      return;
+    }
+    await this._act({ ...step, action: "click", target: { ref: target } }, rec);
+    if (rec.status === "ok" && (await this.engine.call("consent")).blocking) {
+      rec.status = "failed";
+      rec.reason = { code: "consent_still_blocking", message: "the consent screen still covers the page" };
+    }
   }
 
   // ------------------------------------------------------------------ covers the light engine cannot rule out
@@ -765,6 +928,18 @@ class Session {
     const verdict = async ({ text, v1, v2, isNew, n }) => {
       const neg = (n && n.neg) || [];
       const words = [...v1, ...v2];
+      // Some rule words are nouns in a receipt ("Review saved"). Restrict
+      // this to a complete affirmative sentence with no other refusal cue.
+      const subject = /^(?:contact|review|change|update|upgrade)\b/i.test(text);
+      if (subject && !v1.length && !neg.length && v2.length === 1 &&
+          /^\w+(?: (?:email|phone|number|address|details|information|request|settings|preferences|record)){0,2} (?:has been |was |is )?(?:saved|updated|added|applied|published|completed|confirmed)[.!]?$/i.test(text))
+        return;
+      // A restricted audience is the intended state of a privacy control.
+      // A restriction on performing an action ("only admins can edit") is not.
+      if (!v1.length && v2.length + neg.length === 1 && /^only\b/i.test(neg[0] || v2[0]) &&
+          /\b(?:privacy|visibility|audience|private)\b/i.test(label) &&
+          /^only (?:[\w-]+ ){1,4}can (?:view|see|read|access) (?:[\w-]+ ){0,3}[\w-]+[.!]?$/i.test(text))
+        return;
       // Strong words ("declined", "failed", "expired", "could not"…) count as they are. Rule-like words ("invalid",
       // "not available", "sold out", "must", "cannot") count where a message is expected: next to a field, freshly
       // written into a message area, or when they are the whole answer of the page and nothing says the action was done.
@@ -795,7 +970,8 @@ class Session {
       else if (isField) why = "it appeared when a field was entered, as a hint";
       else if (n && n.items >= 3 && listEntries >= 2) why = "one of several new entries in a list";
       else if (n && n.dialog ? n.around > 700 : !smallReaction) why = "it came with a larger block of new content";
-      else if (repeatsTheControl(name, words, text)) why = "it repeats what the control itself says";
+      // A repeated subject must not hide a negated or failed receipt.
+      else if (repeatsTheControl(name, subject && (v1.length || neg.length) ? [...v1,...neg] : words, text)) why = "it repeats what the control itself says";
       else if (await echoOfTyped(text)) why = "it repeats text that was typed into the page";
       if (why) hints.push({ text, why });
       else failures.push({ text, weak: v1.length === 0 });
@@ -927,25 +1103,101 @@ class Session {
     return { failures, hints };
   }
 
+  // Wait only for scheduled work. Idle pages take no blanket rollback delay.
+  // Never grant a new full timeout after a timer starts another request.
+  async _settleAction(step, mark, busyBefore, wantsMessages, rec, typeahead, launcher) {
+    const engine = this.engine;
+    const deadline = performance.now() + Number(step.timeout_ms ?? this.options.stepTimeoutMs);
+    const left = () => Math.max(0, deadline - performance.now());
+    const settleOnce = () => {
+      const timeoutMs = Math.min(left(), step.settle_timeout_ms ?? engine.options?.settleTimeoutMs ?? 8000);
+      const options = { timeoutMs, since: mark, typeahead, controlReady: launcher && watchLauncher(engine, launcher, mark) };
+      return engine.settleAfterAction ? engine.settleAfterAction(options) : engine.settle(options);
+    };
+    let settle = await settleOnce();
+    if ((settle?.settled !== false || settle.control) && engine.waitForActivity && (wantsMessages || typeahead || engine.lastWriteSeq > mark)) {
+      const timeoutMs = Math.min(left(), step.effect_timeout_ms ?? engine.options?.actionBudgetMs ?? 2300);
+      const quiet = await engine.waitForActivity({ since: mark, timeoutMs, typeahead });
+      if (quiet?.activity) settle = await settleOnce();
+    }
+    const follow = () => engine.followPendingNavigation({
+      timeoutMs: Math.min(left(), step.settle_timeout_ms ?? engine.options?.settleTimeoutMs ?? 8000),
+    });
+    let nav = await follow();
+    if (nav?.settle) settle = nav.settle;
+    let stillBusy = null;
+    if (busyBefore && engine.continuePending) {
+      const budget = Number(step.busy_timeout_ms ?? this.options.busyTimeoutMs ?? 6000) || 0;
+      let waited = 0;
+      for (let round = 0; ; round++) {
+        if (nav && !nav.committed) break;
+        let now;
+        try {
+          now = await engine.call("busy");
+        } catch {
+          if (settle) { settle.settled = false; settle.reason = "busy-check-failed"; }
+          break;
+        }
+        // On the same page compare counts, so two identical spinners are distinguishable.
+        const prior = nav ? [] : busyBefore.slice();
+        const fresh = now.filter(b => {
+          const index = prior.indexOf(b);
+          if (index < 0) return true;
+          prior.splice(index, 1);
+          return false;
+        });
+        stillBusy = fresh.length ? fresh : null;
+        const remaining = Math.min(left(), budget - waited);
+        if (!stillBusy || remaining <= 0 || round >= 40 || (settle?.settled === false && !settle.control)) break;
+        const more = await engine.continuePending({ budgetMs: remaining, since: mark });
+        if (!more?.ran) break;
+        waited += more.used_ms || 1;
+        if (more.settle) settle = more.settle;
+        const next = await follow();
+        if (next) {
+          nav = next;
+          if (nav.settle) settle = nav.settle;
+        }
+      }
+      if (waited) rec.waited_while_busy_ms = Math.round(waited);
+    }
+    return { settle, nav, stillBusy };
+  }
+
   // ------------------------------------------------------------------ element actions
-  async _act(step, rec) {
+  async _act(step, rec, context = {}) {
     const engine = this.engine;
     const action = step.action;
-    const info0 = await engine.pageInfo();
-    if (!info0) {
+    const info0 = await engine.pageInfo({ title: false });
+    if (!info0 || info0.navigationError) {
       rec.status = "blocked";
-      rec.reason = { code: "no_page", message: "no page is open; start with goto" };
+      rec.reason = info0?.navigationError || { code: "no_page", message: "no page is open; start with goto" };
       return;
     }
     const needsTarget = !(action === "press" || action === "scroll");
+    // actionability
+    const checkKind = action === "dblclick" || action === "rightclick" || action === "submit" || action === "focus" ? "click" : action === "press" ? "focus" : action;
+    let point = null;
+    // plain-text messages are only judged for actions that can have an outcome (not for typing, focus, scrolling)
+    const wantsMessages = !(action === "fill" || action === "type" || action === "clear" || action === "focus" || action === "scroll" || action === "hover");
+    const probeOpts = { notices: wantsMessages, workflow: wantsMessages, watchFields: wantsMessages };
+    if (watchCollections(this, step)) probeOpts.collections = true;
+    let pre = null; // { probe, state } taken in the same pass as the check
+    const checkOptions = { skipCover: action === "focus" || action === "press", probe: probeOpts, launcher: action === "click" };
     let res = null;
     if (step.target !== undefined && step.target !== null) {
-      res = await engine.call("resolve", step.target, { strict: Boolean(step.strict || this.options.strict), allowHidden: Boolean(step.force) });
+      const match = { strict: Boolean(step.strict || this.options.strict), allowHidden: Boolean(step.force) };
+      if (!step.force && engine.has?.("resolveAction")) {
+        ({ resolved: res, pre } = await engine.call("resolveAction", step.target, match, checkKind, checkOptions));
+      } else {
+        res = await engine.call("resolve", step.target, match);
+      }
       if (!res.ok) {
         rec.status = "blocked";
         rec.reason = { code: res.code, message: res.message };
         if (res.candidates) rec.reason.candidates = res.candidates;
-        if (res.code === "not_found" && (await this._staticPage())) rec.reason.certain = true; // no scripts: the element is missing in every engine
+        if (["not_found", "scope_not_found", "stale_reference"].includes(res.code)) rec.reason = engine.frameIssue?.() || rec.reason;
+        if (rec.reason.code === "not_found" && (await this._staticPage())) rec.reason.certain = true; // no scripts: the element is missing in every engine
         return;
       }
       rec.resolved = { ref: res.ref, role: res.role, name: res.name, matched: res.matched };
@@ -959,15 +1211,8 @@ class Session {
     }
     const ref = res ? res.ref : null;
 
-    // actionability
-    const checkKind = action === "dblclick" || action === "rightclick" || action === "submit" || action === "focus" ? "click" : action === "press" ? "focus" : action;
-    let point = null;
-    // plain-text messages are only judged for actions that can have an outcome (not for typing, focus, scrolling)
-    const wantsMessages = !(action === "fill" || action === "type" || action === "clear" || action === "focus" || action === "scroll" || action === "hover");
-    const probeOpts = { notices: wantsMessages, workflow: wantsMessages };
-    let pre = null; // { probe, state } taken in the same pass as the check
     if (ref !== null && !step.force) {
-      pre = await engine.call("preflight", ref, checkKind, { skipCover: action === "focus" || action === "press", probe: probeOpts });
+      pre ??= await engine.call("checkAction", ref, checkKind, { ...checkOptions, launcher: checkOptions.launcher && !res.inFrame });
       let chk = pre.check;
       // light engine: a positioned layer may lie over the target and only layout can tell
       if (engine.kind === "light" && (chk.cover_risk || chk.needs_layout)) chk = await this._coverVerdict(ref, chk, rec);
@@ -996,7 +1241,7 @@ class Session {
     // desired-state shortcuts
     const before = pre && pre.probe ? pre.probe : await engine.call("probe", probeOpts);
     let busyBefore = pre && pre.busy ? pre.busy : null; // "still working" indicators that were already shown before the action
-    if (!busyBefore && wantsMessages) {
+    if (!busyBefore) {
       try {
         busyBefore = await engine.call("busy");
       } catch {
@@ -1053,77 +1298,101 @@ class Session {
       return;
     }
 
-    let settle = await (engine.settleAfterAction ? engine.settleAfterAction({ timeoutMs: step.settle_timeout_ms }) : engine.settle({ timeoutMs: step.settle_timeout_ms }));
-    // A real-time engine sees "quiet" while a timer of the page is still pending (the light engine fast-forwards
-    // such timers). If nothing at all has happened yet, give the page the same 1.5s before calling the click dead.
-    if (typeof engine.waitForActivity === "function" && (action === "click" || action === "dblclick" || action === "press" || action === "submit" || action === "check" || action === "uncheck")) {
-      const quiet = await engine.waitForActivity({ since: mark, timeoutMs: step.effect_timeout_ms === undefined ? 1500 : step.effect_timeout_ms });
-      if (quiet && quiet.activity) settle = await (engine.settleAfterAction ? engine.settleAfterAction({ timeoutMs: step.settle_timeout_ms }) : engine.settle({ timeoutMs: step.settle_timeout_ms }));
-    }
-    // The page says it is still working (a spinner, "Processing…") and has something scheduled: the outcome of this
-    // action has not arrived yet. Let that work run, one timer at a time, before judging what the action did.
-    let stillBusy = null;
-    if (wantsMessages && busyBefore && typeof engine.continuePending === "function") {
-      let budget = step.busy_timeout_ms === undefined ? (this.options.busyTimeoutMs === undefined ? 6000 : this.options.busyTimeoutMs) : Number(step.busy_timeout_ms) || 0;
-      let waited = 0;
-      for (let round = 0; round < 40; round++) {
-        if (engine.pendingNav || (engine.page && engine.page.pendingNav)) break; // a new document is on its way
-        let now = [];
-        try {
-          now = await engine.call("busy");
-        } catch {
-          break;
-        }
-        const fresh = (now || []).filter((b) => !busyBefore.includes(b));
-        stillBusy = fresh.length ? fresh : null;
-        if (!stillBusy || budget <= 0) break;
-        const more = await engine.continuePending({ budgetMs: budget });
-        if (!more || !more.ran) break;
-        budget -= more.used_ms || 1;
-        waited += more.used_ms || 1;
-        if (more.settle) settle = more.settle;
-      }
-      if (waited) rec.waited_while_busy_ms = Math.round(waited);
-    }
-    let nav = await engine.followPendingNavigation();
+    if (engine.preparePeek && engine.lastWriteSeq > mark && rec.action === action)
+      context.reader = prepareReader(this, step, before, stateBefore);
+    const editing = action === "fill" || action === "type";
+    const typeahead = editing && performed.search && !performed.interrupted;
+    const launcher = pre?.launcher && busyBefore ? ref : null;
+    const { settle, nav, stillBusy } = await this._settleAction(step, mark, busyBefore, wantsMessages, rec, typeahead, launcher);
     const recorded = await engine.stopRecording();
     const transient = Array.isArray(recorded) ? recorded : (recorded && recorded.gone) || []; // text that was shown during the action and is not shown any more
     const logs = await engine.logsSince(mark);
-    const info1 = await engine.pageInfo();
     const effect = (rec.effect = {});
     const signals = {};
-    const requests = (logs.net || []).filter((n) => n.kind === "xhr" || n.kind === "fetch" || n.kind === "document");
-    if (requests.some((n) => n.method !== "GET" && n.method !== "HEAD" && n.method !== "OPTIONS")) this.observedWrite = true;
-    if (requests.length) effect.requests = requests.slice(0, 12).map((n) => ({ method: n.method, url: short(pathOf(n.url), 120), status: n.status || undefined, error: n.error || undefined }));
+    // A long poll started before the action may have finished during it.
+    // It cannot prove (or disprove) this action.
+    const requests = (logs.net || []).filter(n => n.seq > mark && actionRequest(n));
+    if (requests.some(isWrite)) this.observedWrite = true;
+    Object.assign(context, { before, stateBefore, requests, method: info0.method, feedback: recorded?.texts });
+    if (requests.length) effect.requests = requests.slice(0, 12).map((n) => ({ method: n.method, url: short(pathOf(n.url), 120), status: n.status || undefined, error: n.error || n.jsonFailure || (n.authPage ? "answered with " + n.authPage : undefined) || undefined }));
     if (logs.dialogs && logs.dialogs.length) effect.dialogs = logs.dialogs.map((d) => ({ kind: d.kind, message: d.message, answered: d.response }));
     if (logs.jsErrors && logs.jsErrors.length) signals.js_errors = logs.jsErrors.slice(0, 5).map((e) => short(e.message, 200));
     if (logs.invalid && logs.invalid.length) signals.validation = logs.invalid.slice(0, 8).map((v) => ({ field: v.label || v.name, message: v.message }));
     const external = (logs.notes || []).filter((n) => n.type === "external-protocol");
     if (external.length) effect.external_link = external[0].text;
-    if (settle && settle.settled === false) (rec.warnings = rec.warnings || []).push("page did not become quiet within the time limit; result reflects the state at timeout");
-    if (stillBusy && !nav) {
-      signals.still_busy = stillBusy.slice(0, 4);
-      (rec.warnings = rec.warnings || []).push(`the page still shows that it is working (${stillBusy.slice(0, 2).join(", ")}); the outcome of this action is not known yet — add a wait for it`);
-    }
+    if (settle?.reason === "control-ready") (rec.warnings ||= []).push("a new control became usable while the page was still active");
+    else if (settle?.settled === false) (rec.warnings ||= []).push("page did not become quiet within the time limit; result reflects the state at timeout");
+    if (stillBusy) signals.still_busy = stillBusy.slice(0, 4);
     rec.settle = settle ? { ms: settle.realMs, virtual_ms: settle.virtualMs || undefined, settled: settle.settled } : undefined;
     const attach = () => {
       if (Object.keys(signals).length) rec.signals = { ...rec.signals, ...signals };
+    };
+
+    const decision = requestEvidence(requests, describeRequest, typeahead);
+    // A save that was answered with a sign-in page ("302 → /login → 200 text/html") was not carried out, whatever
+    // the page wrote into its own status line meanwhile. Signing in or out on purpose is the exception.
+    const signIn = requests.map(n => ({ n, why: signInAnswer(n) })).filter(x => x.why);
+    const walled = signIn.length > 0 && !expectsLogin(before, stateBefore, step);
+    if (walled) {
+      const write = requests.find(n => isWrite(n) && !n.telemetry && (n.kind === "fetch" || n.kind === "xhr")) || signIn[0].n;
+      signals.sign_in_response = signIn.slice(0, 3).map(({ n, why }) => (n === write ? describeRequest(n) : describeRequest(write) + " → " + short(pathOf(n.url), 80)) + " → " + why);
+    }
+    if (decision.failed.length) signals.request_errors = decision.failed.slice(0, 5);
+    if (decision.pending.length) signals.pending_requests = decision.pending.slice(0, 5);
+    if (decision.unchecked.length) signals.unchecked_responses = decision.unchecked.slice(0, 5);
+    const frameDenied = logs.notes?.find(n => n.type === "frame-inaccessible");
+    const frameFailure = logs.notes?.find(n => n.type === "frame-failure");
+    // Specific failures take precedence over the absence of evidence. Keep
+    // the pending requests and timeout in signals even when the page explains
+    // the failure. An unfinished action can never take a success shortcut.
+
+    const checkFailure = () => {
+      if (rec.reason && rec.status === "failed") return true;
+      if (frameDenied) {
+        rec.status = "blocked";
+        rec.reason = { code: "frame_inaccessible", message: frameDenied.text };
+      } else if (frameFailure) {
+        rec.status = "failed";
+        rec.verified = true;
+        rec.reason = { code: frameFailure.code, message: frameFailure.text };
+      } else if (walled) {
+        rec.status = "failed";
+        rec.verified = true;
+        rec.reason = loginRequired(signIn[0].n.url, "the request behind this action was answered with a sign-in page instead of a confirmation (" + signals.sign_in_response[0] + "): the session is not signed in, so nothing was saved");
+      } else if (decision.failed.length && !step.allow_request_errors) {
+        rec.status = "failed";
+        rec.verified = true;
+        rec.reason = { code: "request_failed", message: decision.failed.slice(0, 3).join(" | ") };
+      } else if (signals.rollback) {
+        rec.status = "failed";
+        rec.verified = true;
+        const { confirmation, restored } = signals.rollback;
+        rec.reason = { code: "optimistic_rollback", message: 'the page showed "' + short(confirmation, 90) + '" then returned to "' + short(restored, 90) + '"' };
+      } else return false;
+      effect.summary = rec.reason.message;
+      return true;
     };
 
     // ---- a new document replaced the page
     if (nav) {
       const formSubmit = nav.source === "form";
       await this._judgeNavigation(nav, rec, { formSubmit, before, step, control: stateBefore, allowPageErrors: Boolean(step.allow_page_errors) });
-      if (requests.length && rec.effect) rec.effect.requests = effect.requests;
+      const incomplete = incompleteReason(decision, signals.still_busy, settle);
+      if (!checkFailure() && incomplete) unresolved(rec, incomplete);
       attach();
       return;
     }
 
     // ---- same document: compare what we can observe
-    const after = await engine.call("probe", probeOpts);
+    const finalOpts = { ...probeOpts, watchFields: false, launcher };
+    const combined = ref !== null && !performed.typing && engine.has?.("probeAction")
+      ? await engine.call("probeAction", ref, finalOpts) : null;
+    const after = combined ? combined.probe : await engine.call("probe", finalOpts);
+    if (after.openedControl) effect.control_ref = after.openedControl;
     // Resolve the live editor after timers and UI updates, even if the old input is still attached.
     const editor = performed.typing ? await engine.call("typingTarget", ref, true) : null;
-    const stateAfter = editor ? editor.state : ref !== null ? await engine.call("state", ref) : null;
+    const stateAfter = combined ? combined.state : editor ? editor.state : ref !== null ? await engine.call("state", ref) : null;
+    Object.assign(context, { after, stateAfter });
     rec.verified = true;
     const d = diffLines(before.lines, after.lines);
     const urlChanged = before.url !== after.url;
@@ -1143,6 +1412,28 @@ class Session {
       }
       if (targetChanges.length) effect.target = { changed: targetChanges, before: pick(stateBefore, targetChanges), after: pick(stateAfter, targetChanges) };
     }
+    // A mapped control can confirm a click even when it replaces its launcher.
+    // For edits only the final live value counts, never a newly opened dropdown.
+    // Use the same unmasked comparison as the normal input verdict below.
+    const text = action === "clear" ? "" : args.text;
+    const expected = action === "type" && !args.clear ? String(performed.before || "") + text : text;
+    const observedUI = editing
+      ? editor && stateAfter?.connected && stateAfter.visible && !performed.interrupted && editor.value === expected
+      : action !== "submit" && !stateBefore?.loginSubmit && (
+        after.openedControl || after.modals > before.modals ||
+        (!launcher && (after.interactive > before.interactive || after.editors > before.editors || after.workflow?.fields > before.workflow?.fields)) ||
+        targetChanges.some(k => ["expanded", "open", "pressed", "selected", "checked"].includes(k)) ||
+        (stateBefore?.disclosure && contentChanged) || urlChanged
+      );
+    // On a noisy launcher click, incidental text changes or an expanded flag
+    // cannot substitute for the control itself.
+    const evidence = launcher && settle?.settled === false ? after.openedControl : observedUI;
+    const incomplete = incompleteReason(decision, signals.still_busy, settle, evidence, after.openedControl);
+    if (!incomplete && decision.background.length) {
+      signals.background_requests = decision.background.slice(0, 5);
+      delete signals.pending_requests;
+      (rec.warnings ||= []).push("UI change observed with unfinished background requests: " + signals.background_requests.join(", "));
+    }
     const focusMoved = before.focus !== after.focus;
     if (focusMoved) effect.focus = after.focus || "(none)";
     const scrolled = before.scroll.join() !== after.scroll.join();
@@ -1152,10 +1443,28 @@ class Session {
     const transientText = [...new Set((transient || []).filter((t) => !isLoadingText(t) && !after.lines.some((l) => l.includes(t.slice(0, 40)))))].slice(0, 5);
     if (transientText.length && !contentChanged) effect.transient = transientText;
 
-    const here = info1 ? info1.url : before.url;
-    const failedReq = requests.filter((n) => n.kind !== "document" && !n.blocked && (n.error || n.status >= 400) && sameSite(n.url, here));
-    const okMutating = requests.filter((n) => n.method !== "GET" && n.method !== "HEAD" && n.method !== "OPTIONS" && !n.error && n.status > 0 && n.status < 400);
-    if (failedReq.length) signals.request_errors = failedReq.slice(0, 5).map((n) => `${n.method} ${short(pathOf(n.url), 100)} → ${n.error || "HTTP " + n.status}`);
+    const here = after.url || before.url;
+    // Only a directly observed local effect can separate a failed collector
+    // from the action. Page churn, a URL change or the request itself cannot.
+    // Keep the write in effect.requests and in the replay safety decision.
+    const localEffect = editing ? observedUI : action === "click" && !step.force && !stateBefore?.formSubmit && (
+      after.openedControl || (!launcher && (after.modals > before.modals ||
+        targetChanges.some(k => ["expanded", "open", "pressed", "selected", "checked"].includes(k))))
+    );
+    const backgroundErrors = [], failedReq = [];
+    for (const n of requests) {
+      if (n.blocked || !(n.error || n.status >= 400)) continue;
+      if (localEffect && failedTelemetry(n)) backgroundErrors.push(n);
+      else if (sameSite(n.url, here) || (res?.inFrame && n.inFrame) || isWrite(n) || n.redirectedWrite) failedReq.push(n);
+    }
+    if (backgroundErrors.length) {
+      signals.background_requests = [...new Set([...backgroundErrors.map(describeRequest), ...(signals.background_requests || [])])].slice(0, 5);
+      (rec.warnings ||= []).push("Background telemetry failed: " + backgroundErrors.slice(0, 5).map(describeFailure).join(", "));
+    }
+    const okMutating = requests.filter(completedWrite);
+    const reversal = rollback(recorded, before, after, d.added, requests.some(n => isWrite(n) && !n.telemetry));
+    if (reversal) signals.rollback = reversal;
+    if (failedReq.length) signals.request_errors = decision.failed.concat(failedReq.map(describeFailure)).slice(0, 5);
     const priorErr = new Set(before.errors.map((e) => e.kind + "|" + e.text));
     const freshErr = after.errors.filter((e) => !priorErr.has(e.kind + "|" + e.text)).filter((e) => e.kind === "invalid-field" || sentiment(e.text) === "error" || (e.kind === "error-style" && sentiment(e.text) !== "success"));
     if (freshErr.length) signals.page_errors = freshErr.slice(0, 5).map((e) => (e.kind === "invalid-field" ? "invalid field: " : "") + short(e.text, 160));
@@ -1184,6 +1493,7 @@ class Session {
     };
     const describeEffect = () => {
       const parts = [];
+      if (effect.control_ref) parts.push("control @" + effect.control_ref + " became usable");
       if (urlChanged) parts.push(`URL → ${pathOf(after.url)}`);
       if (contentChanged) parts.push(reordered ? "content reordered" : `content changed (+${d.added.length}/−${d.removed.length} lines)`);
       if (targetChanges.length && !contentChanged) parts.push(`target ${targetChanges.join(", ")} changed`);
@@ -1217,10 +1527,38 @@ class Session {
       return;
     }
 
+    // The page did not switch to a sign-in screen, but the answer to its write was one.
+    if (walled && checkFailure()) return;
+    if (failedReq.some(n => isWrite(n) || n.redirectedWrite || (res?.inFrame && n.kind === "document")) && !step.allow_request_errors) {
+      effect.summary = describeEffect() || "request failed";
+      return set("failed", "request_failed", signals.request_errors.join(" | "));
+    }
+    if (checkFailure()) return;
+    const validationBlocked = signals.validation && signals.validation.length && (action === "click" || action === "press" || action === "submit");
+    if (validationBlocked && !urlChanged) {
+      effect.summary = "form validation stopped the submission";
+      return set("failed", "validation_blocked", signals.validation.map((v) => `${v.field || "field"}: ${v.message}`).join("; "));
+    }
+    // Settled inputs have their own verification below. On an unsettled
+    // action, surface any explicit refusal before falling back to uncertainty.
+    if (incomplete || !["fill", "type", "clear", "select", "check", "uncheck", "focus"].includes(action)) {
+      if (freshErr.length && !step.allow_page_errors) {
+        effect.summary = describeEffect() || "the page shows an error";
+        return set("failed", "page_reported_error", signals.page_errors.join(" | "));
+      }
+      if (errDialogs.length && !step.allow_page_errors) {
+        effect.summary = describeEffect();
+        return set("failed", "page_reported_error", `${errDialogs[0].kind} dialog: ${short(errDialogs[0].message, 200)}`);
+      }
+      if (said.failures.length && !step.allow_page_errors) {
+        effect.summary = describeEffect() || "the page shows a message";
+        return set("failed", "page_reported_error", saidMessage());
+      }
+      if (incomplete) return unresolved(rec, incomplete);
+    }
+
     // ---- intent-specific verification
-    if (action === "fill" || action === "type" || action === "clear") {
-      const text = action === "clear" ? "" : args.text;
-      const expected = action === "type" && !args.clear ? String(performed.before || "") + text : text;
+    if (editing || action === "clear") {
       const actual = performed.typing ? (editor && editor.value) : await engine.call("rawValue", ref);
       if (editor && editor.replaced) effect.input_ref = editor.ref;
       if (performed.typing && (!editor || performed.interrupted || ((editor.replaced || performed.lostFocus) && actual !== expected))) {
@@ -1269,35 +1607,13 @@ class Session {
       return undefined;
     }
     if (action === "focus") {
-      const ok = stateAfter && stateAfter.focused;
-      effect.summary = ok ? "focused" : "focus did not move to the element";
+      const ok = stateAfter?.focused || performed.focused;
+      effect.summary = stateAfter?.focused ? "focused" : performed.focused ? "focused, then lost focus" : "focus did not move to the element";
       return ok ? set("ok") : set("failed", "not_focusable", "the element did not take focus");
     }
 
     // ---- generic (click / dblclick / rightclick / press / hover / scroll / submit)
-    const validationBlocked = signals.validation && signals.validation.length && (action === "click" || action === "press" || action === "submit");
-    if (validationBlocked && !urlChanged) {
-      effect.summary = "form validation stopped the submission";
-      return set("failed", "validation_blocked", signals.validation.map((v) => `${v.field || "field"}: ${v.message}`).join("; "));
-    }
-    const mutatingFailed = failedReq.filter((n) => n.method !== "GET" && n.method !== "HEAD");
-    if (mutatingFailed.length && !step.allow_request_errors) {
-      effect.summary = describeEffect() || "request failed";
-      return set("failed", "request_failed", signals.request_errors.join(" | "));
-    }
-    if (freshErr.length && !step.allow_page_errors) {
-      effect.summary = describeEffect() || "the page shows an error";
-      return set("failed", "page_reported_error", signals.page_errors.join(" | "));
-    }
-    if (errDialogs.length && !step.allow_page_errors) {
-      effect.summary = describeEffect();
-      return set("failed", "page_reported_error", `${errDialogs[0].kind} dialog: ${short(errDialogs[0].message, 200)}`);
-    }
-    if (said.failures.length && !step.allow_page_errors) {
-      effect.summary = describeEffect() || "the page shows a message";
-      return set("failed", "page_reported_error", saidMessage());
-    }
-    const strong = urlChanged || contentChanged || (targetChanges.filter((c) => c !== "class").length > 0) || Boolean(effect.dialogs) || okMutating.length > 0 || Boolean(effect.external_link);
+    const strong = Boolean(effect.control_ref) || urlChanged || contentChanged || (targetChanges.filter((c) => c !== "class").length > 0) || Boolean(effect.dialogs) || okMutating.length > 0 || Boolean(effect.external_link);
     const weak = scrolled || storageChanged || Boolean(effect.transient) || targetChanges.includes("class");
     if (strong || weak) {
       if (failedReq.length && !contentChanged && !urlChanged && !step.allow_request_errors) {
@@ -1353,5 +1669,7 @@ function pick(obj, keys) {
   for (const k of keys) if (k in obj) out[k] = obj[k];
   return out;
 }
+
+require("./session-extras").install(Session);
 
 module.exports = { Session, normalizeStep, diffLines };

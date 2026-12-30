@@ -38,13 +38,20 @@ function install(window, cfg) {
   };
   beginPass();
 
+  // jsdom returns a fresh wrapper around a live style declaration on every
+  // call. Reuse the wrapper only; read the values anew after each DOM edit.
+  const liveStyles = HAS_LAYOUT ? null : new WeakMap();
   function styleOf(el) {
     let s = pass.style.get(el);
     if (s !== undefined) return s;
     s = { display: "block", visibility: "visible", raw: null };
     try {
       const view = el.ownerDocument.defaultView || window;
-      const cs = view.getComputedStyle(el);
+      let cs = liveStyles?.get(el);
+      if (!cs) {
+        cs = view.getComputedStyle(el);
+        liveStyles?.set(el, cs);
+      }
       s.raw = cs;
       s.display = cs.display || "block";
       s.visibility = cs.visibility || "visible";
@@ -225,6 +232,17 @@ function install(window, cfg) {
     if (role === "option" && tag === "option") interactive = false; // native options are part of their <select>
     if (role === "listbox" && tag !== "select") interactive = false; // an ARIA listbox is a container; its options are the controls
     if (!interactive && !role && tag !== "html" && tag !== "body" && tag !== "label") {
+      // A nested list may have a delegated row listener AND a separate
+      // disclosure listener on its label. Keep the label and its descendants
+      // addressable. Dispatching to the row alone skips the disclosure.
+      if (tag === "li" && el.childElementCount >= 2 && el.querySelector("ul,ol,[role=group]")) {
+        let branch = false, label = false;
+        for (const child of el.children) {
+          if (/^(?:ul|ol)$/.test(tagOf(child)) || attr(child, "role") === "group") branch = true;
+          else if ((listenerClick(child) || directClick(child)) && norm(child.textContent) && visible(child)) label = true;
+        }
+        if (branch && label) return { role, sub, interactive: false, tag };
+      }
       const direct = directClick(el);
       const listened = !direct && listenerClick(el);
       if (direct || listened) {
@@ -297,11 +315,23 @@ function install(window, cfg) {
 
   function labelText(el) {
     const parts = [];
-    const doc = el.ownerDocument;
+    const doc = el.getRootNode();
     const id = el.id;
     if (id) {
       try {
-        for (const l of doc.querySelectorAll("label[for]")) if (attr(l, "for") === id) parts.push(labelOwnText(l, el));
+        // A form can have hundreds of fields. Index labels once per tree
+        // in this pass only, preserving order and duplicate label semantics.
+        pass.labels ||= new Map();
+        if (!pass.labels.has(doc)) {
+          const index = new Map();
+          for (const label of doc.querySelectorAll("label[for]")) {
+            const key = attr(label, "for");
+            if (!index.has(key)) index.set(key, []);
+            index.get(key).push(label);
+          }
+          pass.labels.set(doc, index);
+        }
+        for (const l of pass.labels.get(doc).get(id) || []) parts.push(labelOwnText(l, el));
       } catch (e) {
         /* odd id */
       }
@@ -463,6 +493,14 @@ function install(window, cfg) {
 
   // ------------------------------------------------------------------ references
   let refSeq = 0;
+  // Chromium gives each independently inspected document its own numeric
+  // range. Same-origin descendants still participate in their parent's map.
+  let frameSeq = 0;
+  const frameSlots = new WeakMap();
+  function frameSlot(el) {
+    if (!frameSlots.has(el)) frameSlots.set(el, ++frameSeq);
+    return frameSlots.get(el);
+  }
   const refOf = new WeakMap();
   const refs = new Map(); // id -> { el: WeakRef, fp }
   const mkRef = typeof window.WeakRef === "function" ? (el) => new window.WeakRef(el) : (el) => ({ deref: () => el });
@@ -572,6 +610,17 @@ function install(window, cfg) {
   function controlToken(el, info, opts) {
     const role = info.role;
     const id = ref(el);
+    // Count editors during the existing map walk. A search button can give
+    // way to an input without changing the number of interactive controls.
+    if (opts.controls && (role === "textbox" || role === "searchbox" || role === "combobox") && visible(el)) opts.controls.editors++;
+    // A script can set .value without changing any attribute. Remember
+    // visible editors during the existing pre-action map walk, in-page only.
+    const fields = opts.controls?.fields;
+    if (fields && fields.length < 48 && /^(input|textarea|select)$/.test(tagOf(el)) &&
+        /^(textbox|searchbox|spinbutton|combobox|listbox|select)$/.test(role) &&
+        el.type !== "password" && visible(el)) {
+      fields.push({ el, root: el.getRootNode(), initial: el.value, changed: false });
+    }
     const name = cut(nameOf(el), opts.nameMax);
     const bits = stateBits(el, info);
     let s = "@" + id + " ";
@@ -637,13 +686,21 @@ function install(window, cfg) {
     return plainText(el).length > 160;
   }
 
+  // Use the pre-tick reading only for the verification probe. Observations,
+  // extractions and public diffs always show the current clock value.
+  function mapText(node, ctx) {
+    const tick = ctx.opts.controls?.ticks?.get(node.parentElement);
+    const value = tick && tick.node === node && tick.current === node.data ? tick.previous : node.data;
+    return value.replace(/[\s\u00a0]+/g, " ");
+  }
+
   /** Inline rendering: returns a string with link/control tokens; "\n" marks line breaks. */
   function inline(node, ctx) {
     let out = "";
     for (const c of kids(node)) {
       if (c.nodeType === 3) {
         const p = c.parentElement;
-        if (!p || styleOf(p).visibility !== "hidden") out += c.data.replace(/[\s\u00a0]+/g, " ");
+        if (!p || styleOf(p).visibility !== "hidden") out += mapText(c, ctx);
         continue;
       }
       if (c.nodeType !== 1 || !shown(c)) continue;
@@ -737,7 +794,7 @@ function install(window, cfg) {
         continue;
       }
       if (c.nodeType === 3) {
-        if (styleOf(container).visibility !== "hidden") run += c.data.replace(/[\s\u00a0]+/g, " ");
+        if (styleOf(container).visibility !== "hidden") run += mapText(c, ctx);
         continue;
       }
       if (c.nodeType !== 1 || !shown(c)) continue;
@@ -909,6 +966,13 @@ function install(window, cfg) {
           emit(ctx, "[frame" + (nm ? " " + q(cut(nm, 50)) : "") + "]");
           walk(c, ctx);
           emit(ctx, "[/frame]");
+        } else if (ctx.opts.frameSlots && HAS_LAYOUT) {
+          // The controller replaces this exact line with the child map. No
+          // child document or data is ever passed to the embedding script.
+          const slot = frameSlot(c);
+          const at = ctx.lines.length;
+          emit(ctx, "[frame " + slot + " not readable]");
+          if (ctx.lines.length > at) (ctx.slots ||= []).push({ at, slot, title: nm ? " " + q(cut(nm, 50)) : "" });
         } else {
           emit(ctx, "[frame" + (nm ? " " + q(cut(nm, 50)) : "") + " not readable: " + cut(attr(c, "src") || "no src", 80) + "]");
         }
@@ -948,9 +1012,18 @@ function install(window, cfg) {
     if (root) walk(root, ctx);
     // collapse runs of identical neighbouring lines (repeated separators, duplicated labels)
     const lines = [];
-    for (const l of ctx.lines) if (l !== lines[lines.length - 1] || l.indexOf("@") !== -1) lines.push(l);
+    let index = 0, next = 0;
+    for (const l of ctx.lines) {
+      const slot = ctx.slots?.[next];
+      if (slot && slot.at === index) {
+        slot.at = lines.length;
+        next++;
+        lines.push(l);
+      } else if (l !== lines[lines.length - 1] || l.indexOf("@") !== -1) lines.push(l);
+      index++;
+    }
     if (ctx.truncated) lines.push("… [map truncated at " + opts.maxChars + " chars; " + ctx.skipped + " more nodes not shown — raise max_chars or use extract]");
-    return { text: lines.join("\n"), lines: lines.length, interactive: ctx.interactive, truncated: ctx.truncated, refs: refSeq };
+    return { text: lines.join("\n"), lines: lines.length, interactive: ctx.interactive, truncated: ctx.truncated, refs: refSeq, ...(ctx.slots && { slots: ctx.slots }) };
   }
 
   // ------------------------------------------------------------------ target resolution
@@ -1166,6 +1239,10 @@ function install(window, cfg) {
     if (enabled.length && enabled.length < list.length && !hiddenOnly) list = enabled;
     let el;
     let warning;
+    if (options.countCandidates) return {
+      ok: true, matched: total, count: list.length, hidden: hiddenOnly, enabled: enabled.length > 0, first: brief(list[0]),
+      candidate: { ok: true, matched: total, how: found.how, ...describe(list[0]), ...(hiddenOnly && { hidden: true }) },
+    };
     if (t.nth !== undefined) {
       const i = Number(t.nth) < 0 ? list.length + Number(t.nth) : Number(t.nth);
       el = list[i];
@@ -1194,13 +1271,15 @@ function install(window, cfg) {
   const H_CAPTCHA_SRC = /recaptcha|hcaptcha|turnstile|challenges\.cloudflare|arkoselabs|funcaptcha|geetest|captcha-delivery|\/cdn-cgi\/challenge-platform\//i;
   function hints() {
     if (pass.hints) return pass.hints;
-    const h = { consent: [], cover: [], errorStyle: [], alerts: [], invalid: [], captcha: [], dialogs: [], password: [], flowMarks: [], flowControls: [] };
+    const h = { busy: [], consent: [], cover: [], errorStyle: [], alerts: [], invalid: [], captcha: [], dialogs: [], password: [], flowMarks: [], flowControls: [] };
     everyElement((el) => {
       const tag = tagOf(el);
       if (NEVER[tag]) return false;
       const cls = attr(el, "class") || "";
       const key = cls + " " + (el.id || "");
       const role = attr(el, "role");
+      if (tag === "progress" || role === "progressbar" || attr(el, "aria-busy") === "true" ||
+          BUSY_CLASS.test(cls) || BUSY_ID.test(el.id)) h.busy.push(el);
       if (key.length > 1) {
         if (H_CONSENT.test(key)) h.consent.push(el);
         if (H_COVER.test(key)) h.cover.push(el);
@@ -1867,6 +1946,59 @@ function install(window, cfg) {
     return Number.isFinite(n) && (/%$/.test(v) ? n <= -100 : n <= -400);
   };
 
+  // Compare explicit CSS coordinates only when boxes share an origin.
+  // Give up for unknown sizing, transforms or escaping descendants.
+  function separateLayer(el, layer) {
+    if (layer.pos !== "absolute" || layer.pseudo || css(layer.node, "transform") !== "none") return false;
+    const length = (node, prop) => {
+      const v = css(node, prop);
+      return v ? pxOf(v) ?? Infinity : 0;
+    };
+    const transform = n => (css(n, "transform") || "none") !== "none";
+    const border = (n, side) => length(n, "border" + side + "Width") + length(n, "padding" + side);
+    if (css(el, "position") === "absolute" && !transform(el) && containingBlock(el, false) === layer.block) {
+      // Two independently positioned controls may occupy different rows.
+      const apart = (side, end, dimension) => {
+        const edge = n => length(n, side.toLowerCase()) + length(n, "margin" + side);
+        const extent = n => {
+          const min = "min" + dimension;
+          const size = Math.max(length(n, dimension.toLowerCase()), isSet(css(n, min)) ? length(n, min) : 0);
+          const extra = border(n, side) + border(n, end);
+          return css(n, "boxSizing") === "border-box" ? Math.max(size, extra) : size + extra;
+        };
+        const a = edge(el), b = edge(layer.node);
+        if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+        return a + extent(el) <= b || b + extent(layer.node) <= a;
+      };
+      return apart("Top", "Bottom", "Height") || apart("Left", "Right", "Width");
+    }
+    // A side panel can be entirely beyond a narrow in-flow column.
+    // Include the browser's default body margin in the column's outer edge.
+    const x = pxOf(layer.f.left);
+    if (x === null || x <= 0) return false;
+    const parent = layer.block || document.body;
+    if (!parent || !composedContains(parent, el) || parent === el || sideBySide(parent) || css(parent, "direction") === "rtl" ||
+        (!layer.block && transform(parent))) return false;
+    const inset = n => length(n, "marginLeft") + border(n, "Left");
+    let column = el;
+    let minimum = 0;
+    while (parentOf(column) !== parent) {
+      if (transform(column) || /^(?:fixed|absolute|sticky)$/.test(css(column, "position")) ||
+          (css(column, "position") === "relative" && (isSet(css(column, "left")) || isSet(css(column, "right"))))) return false;
+      minimum = Math.max(pxOf(css(column, "width")) || 0, minimum) + inset(column);
+      column = parentOf(column);
+    }
+    const width = pxOf(css(column, "width"));
+    if (width === null || width <= 0 || minimum > width || transform(column) || !/^(?:block|flow-root)$/.test(styleOf(column).display) ||
+        !/^(?:|static|relative)$/.test(css(column, "position")) || !/^(?:|none)$/.test(css(column, "float")) ||
+        isSet(css(column, "left")) || isSet(css(column, "right"))) return false;
+    const min = isSet(css(column, "minWidth")) ? length(column, "minWidth") : 0;
+    const edge = (layer.block ? length(parent, "paddingLeft") : inset(parent)) + inset(column) +
+      Math.max(width, min) + border(column, "Right");
+    const margin = length(layer.node, "marginLeft");
+    return Number.isFinite(margin) && edge <= x + Math.min(0, margin);
+  }
+
   /**
    * No-layout answer to "does another layer swallow a click on this element?".
    *   { cover, certain: true }    CSS alone shows a layer over the whole window
@@ -1899,6 +2031,7 @@ function install(window, cfg) {
       if (out(f.left, f.W) || out(f.right, f.W) || out(f.top, f.H) || out(f.bottom, f.H)) return;
       const block = layer.block;
       const wholeArea = f.fullW && f.fullH;
+      if (!wholeArea && separateLayer(el, layer)) return;
       // A layer pinned to one side of the container that also holds the target (the icon button inside a search field,
       // a "show password" toggle, a clear "×"). A click may land at a quarter of the target's width from either side
       // (see hitPoint), so the target stays reachable when the layer reaches less than three quarters across it. The
@@ -2111,10 +2244,30 @@ function install(window, cfg) {
     }
     return top;
   }
-  function hitPoint(el) {
+  // Called on a frame's owner in its parent document. Its content may be
+  // opaque here. Inspect only the owner and this document's hit-test result.
+  function frameOwner(el, point) {
+    beginPass();
+    if (!el.isConnected || !visible(el)) return { ok: false, code: "not_visible", message: "the frame is hidden" };
+    if (!point) {
+      if (!el.clientWidth || !el.clientHeight) return { ok: false, code: "not_visible", message: "the frame has no visible content area" };
+      return { ok: true, local: Boolean(el.contentDocument), slot: frameSlot(el), sandbox: el.getAttribute("sandbox") };
+    }
+    el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || !el.offsetWidth || !el.offsetHeight) return { ok: false, code: "not_visible", message: "the frame has no visible size" };
+    const cs = styleOf(el).raw;
+    const x = r.left + (point.x + el.clientLeft + (parseFloat(cs.paddingLeft) || 0)) * r.width / el.offsetWidth;
+    const y = r.top + (point.y + el.clientTop + (parseFloat(cs.paddingTop) || 0)) * r.height / el.offsetHeight;
+    const hit = deepHit(el.ownerDocument, x, y);
+    if (!hit) return { ok: false, code: "not_visible", message: "the frame is outside its parent's viewport" };
+    if (hit !== el) return { ok: false, code: "obscured", by: brief(hit), message: "another element covers the frame: " + brief(hit) };
+    return { ok: true, x, y };
+  }
+  function hitPoint(el, scroll = true) {
     // layout engines only
     try {
-      if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      if (scroll && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
     } catch (e) {
       /* ignore */
     }
@@ -2205,6 +2358,11 @@ function install(window, cfg) {
     }
     if (action === "hover" || action === "scroll") return { ok: true };
     if (isDisabled(el)) return { ok: false, code: "disabled", message: "element is disabled" };
+    if (opt.noScripts && action === "click" && !opt.skipCover &&
+        ((el.hasAttribute("onclick") && tagOf(el) === "button" && (!el.form || el.type === "button") && !el.hasAttribute("popovertarget")) ||
+         (tagOf(el) === "a" && /^\s*javascript:/i.test(attr(el, "href") || "")))) {
+      return { ok: false, code: "frame_inaccessible", message: "the frame sandbox disables scripts required by this control (allow-scripts is missing)" };
+    }
     if (css(el, "pointerEvents") === "none" && (action === "click" || action === "check" || action === "uncheck")) {
       return { ok: false, code: "not_interactive", message: "pointer-events: none — clicks pass through this element" };
     }
@@ -2374,6 +2532,151 @@ function install(window, cfg) {
     return { ok: true, html: out.join(""), url: window.location.href };
   }
 
+  // The initialization observer is installed in the disposable reader only.
+  let readback = null;
+  function watchPersistence(installReader) {
+    if (!readback) readback = installReader(window, hash);
+  }
+
+  function formKey(el) {
+    const form = tagOf(el) === "form" ? el : el.form || el.closest?.("form");
+    if (!form) return "";
+    return attr(form, "id") || attr(form, "name") || "#" + Array.prototype.indexOf.call(document.forms, form);
+  }
+
+  // A record hint belongs to this editor. Never treat arbitrary element IDs,
+  // hidden tokens, or metadata on an unrelated form as a record identity.
+  function recordIdentity(el) {
+    let record, ambiguous = false;
+    const consider = (key, id) => {
+      if (!/^(?:id|[a-zA-Z][a-zA-Z0-9]{0,30}(?:[-_]id|Id|ID))$/.test(key) ||
+          /secret|auth|token|password|session|nonce|csrf|tracking|request|test|trace/i.test(key) ||
+          !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$/.test(id || "")) return;
+      const kind = key.slice(0, -2).replace(/[-_]$/, "").toLowerCase();
+      if (record && record.id !== id) ambiguous = true;
+      if (!record || !record.kind) record = { kind, id };
+    };
+    const form = el.form || el.closest("form");
+    if (form) {
+      pass.recordFields ||= new Map();
+      if (!pass.recordFields.has(form))
+        pass.recordFields.set(form, form.querySelectorAll('input[type="hidden"]'));
+      const fields = pass.recordFields.get(form);
+      if (fields.length > 32) return;
+      for (const f of fields) if (f.form === form) consider(f.name || f.id, f.value);
+    }
+    for (let node = el, i = 0; node && node !== document.body && i < 6; node = node.parentElement, i++) {
+      for (const key of node.getAttributeNames()) {
+        if (!key.startsWith("data-") || !key.endsWith("id")) continue;
+        if (key === "data-id" && !node.matches("form,fieldset,tr,li,article,[role=row],[role=group]")) continue;
+        consider(key.slice(5), attr(node, key));
+      }
+    }
+    if (!ambiguous) return record;
+  }
+
+  function postDestination(el) {
+    const form = el.form;
+    if (!form || lower(attr(form, "method")) !== "post") return;
+    const action = attr(form, "action")?.trim();
+    if (!action || action.startsWith("#")) return;
+    try {
+      const url = new window.URL(action, form.ownerDocument.baseURI);
+      url.hash = "";
+      if (/^https?:$/.test(url.protocol)) return hash("POST " + url.href);
+    } catch { /* No comparable form action. */ }
+  }
+
+  // A form and the control's own identity distinguish two records with
+  // similar labels. Never use a position in the list of page-map refs.
+  function persistenceField(el, role, name, form) {
+    const tag = tagOf(el);
+    const toggle = /^(checkbox|radio|switch|menuitemcheckbox|menuitemradio)$/.test(role);
+    const pressed = attr(el, "aria-pressed");
+    if (!toggle && pressed === null && !el.isContentEditable &&
+        !/^(textbox|spinbutton|select|combobox|listbox|slider)$/.test(role)) return;
+    if (el.type === "password" || el.type === "file" || el.type === "hidden") return;
+    const id = attr(el, "id") || "", field = attr(el, "name") || "";
+    if (!id && !field && !name) return;
+    if (/pass(?:word|code|phrase)|secret|token|cvv|cvc|\bpin\b|\botp\b|security code|card number|cc-number|cc-csc|one-time-code/i
+      .test([id, field, name, attr(el, "autocomplete")].join(" "))) return;
+    // Compare option values even if several choices share a display label.
+    // The public map and action feedback still use human-readable labels.
+    const value = toggle ? checkedOf(el) : pressed !== null ? lower(pressed) :
+      tag === "select" ? JSON.stringify(Array.from(el.selectedOptions, o => o.value)) : fieldValue(el);
+    if (value.length > 4096) return;
+    // A table can repeat the same named input in each row. Require
+    // the same scoped record on every visit, even if its position moves.
+    const record = recordIdentity(el);
+    const key = JSON.stringify([form, tag, role, id, field, id ? "" : name, record?.kind, record?.id]);
+    return { key, form, name: name || field || id, role, value, record, submitTo: postDestination(el),
+      initialized: Boolean(readback?.(el, value)) };
+  }
+
+  function persistenceFields() {
+    beginPass();
+    const out = [];
+    for (const el of document.querySelectorAll("input, textarea, select, [contenteditable], [aria-checked], [aria-pressed]")) {
+      if (el.type === "hidden" || !visible(el)) continue;
+      const field = persistenceField(el, roleInfo(el).role, cut(nameOf(el), 120), formKey(el));
+      if (field) out.push(field);
+      if (out.length > 256) return []; // don't claim uniqueness on a partial read
+    }
+    return out;
+  }
+
+  // Only sampled for a possible add. Keep this private, separate from the
+  // page map (which may truncate rows, collapse duplicates or include input
+  // values). A partial snapshot cannot be used as evidence of absence.
+  function persistenceCollections(pageText) {
+    const selector = "ul,ol,table,[role=list],[role=table],[role=grid]";
+    const roots = document.querySelectorAll(selector);
+    if (!roots.length) return;
+    const partial = { partial: true };
+    if (roots.length > 16 || document.querySelector(
+      '[rel~=next],[rel~=prev],[aria-current=page],[aria-rowcount],[aria-setsize],[aria-posinset],' +
+      '[data-page],[data-page-size],[data-limit],[data-cursor],[data-offset],[aria-busy=true],' +
+      '[class*="pagin" i],[id*="pagin" i],[class*="pager" i],[id*="pager" i],[role=search],input[type=search]'
+    )) return partial;
+    const groups = [];
+    let remaining = 128, chars = 16384;
+    for (const root of roots) {
+      if (!visible(root) || root.closest('nav,[role=navigation],output,[role=status],[role=alert]')) continue;
+      if (root.querySelector(selector)) return partial;
+      const table = tagOf(root) === "table" || /^(table|grid)$/.test(attr(root, "role"));
+      const items = root.querySelectorAll(table ? "tr,[role=row]" : "li,[role=listitem]");
+      if ((remaining -= items.length) < 0) return partial;
+      const rows = [];
+      for (const item of items) {
+        if (table && (item.closest("thead,tfoot") || !item.querySelector("td,[role=cell],[role=gridcell]"))) continue;
+        if (!visible(item) || item.closest('[aria-hidden=true]')) return partial;
+        const text = lower(plainText(item));
+        if (!text || text.length > 512 || (chars -= text.length) < 0) return partial;
+        rows.push(text);
+      }
+      const id = root.id || (table ? root.querySelector("tbody")?.id : "");
+      const key = JSON.stringify([tagOf(root), attr(root, "role"), id, attr(root, "aria-label"), attr(root, "aria-labelledby")]);
+      if (key.length > 256) return partial;
+      groups.push({ key, rows: rows.sort() });
+    }
+    if (!groups.length) return;
+    // Paging can be separate from the collection, including an icon-only
+    // control or a summary without page links on the first visit.
+    const controls = document.querySelectorAll('a,button,[role=button],[role=link],input[type=button],input[type=submit]');
+    if (controls.length > 128 || !document.body || (!pageText && document.body.textContent.length > 65536)) return partial;
+    for (const el of controls) {
+      const hints = [el.id, attr(el, "class"), attr(el, "aria-label"), attr(el, "title"),
+        attr(el, "href"), tagOf(el) === "input" ? el.value : el.textContent].join(" ")
+        .replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ");
+      if (/\b(next|prev(?:ious)?|page|load more|show more|view all|see all|filter|older|newer)\b|[›‹»«]|הבא|הקודם/i.test(hints))
+        return partial;
+    }
+    const text = pageText || plainText(document.body);
+    if (/\b(?:page\s*\d+|\d+\s*(?:[-–]\s*\d+\s*)?of\s*\d+|(?:first|last|top)\s+(?:\d+|page)|latest|recent|filtered)\b/i.test(text))
+      return partial;
+    return { groups, ...readback?.collection() };
+  }
+
   // ------------------------------------------------------------------ state probes (action verification)
   function state(refId) {
     beginPass();
@@ -2390,7 +2693,15 @@ function install(window, cfg) {
     if (tag === "summary" && el.parentElement) s.open = el.parentElement.hasAttribute("open");
     s.text = cut(plainText(el), 200);
     s.name = cut(nameOf(el), 120);
+    s.formKey = formKey(el);
+    s.field = persistenceField(el, s.role, s.name, s.formKey);
+    // A scheduling hint for editors populated by scripts. Only the read-only
+    // visit can establish whether the page actually reads this field back.
+    if (s.field && (tag === "input" || tag === "textarea")) {
+      s.field.nonDefault = s.checked === undefined ? el.value !== el.defaultValue : el.checked !== el.defaultChecked;
+    }
     if (tag === "a" && attr(el, "href")) s.linkPath = el.pathname;
+    if (el.form && (el.type === "submit" || el.type === "image")) s.formSubmit = true;
     if (el.form && el.type === "submit") {
       s.loginSubmit = hints().password.some((pw) => pw.form === el.form && visible(pw)) ||
         (LOGIN_PATH.test(window.location.pathname) && [...el.form.querySelectorAll(LOGIN_ID)].some(visible));
@@ -2398,16 +2709,18 @@ function install(window, cfg) {
     // a control that opens or closes a region: what appears after the click is content the user asked to see
     s.disclosure = attr(el, "aria-expanded") !== null || attr(el, "aria-controls") !== null || attr(el, "aria-haspopup") !== null || tag === "summary" || s.role === "tab" || el.hasAttribute("data-toggle") || el.hasAttribute("data-bs-toggle");
     s.cls = hash(attr(el, "class") || "");
-    s.focused = el.ownerDocument.activeElement === el;
+    s.focused = el.getRootNode().activeElement === el;
     if (el.validity && el.willValidate) s.valid = el.validity.valid;
     return s;
   }
 
   function storageDigest() {
     let s = "";
+    let tabOnly = false;
     for (const name of ["localStorage", "sessionStorage"]) {
       try {
         const st = window[name];
+        if (name === "sessionStorage" && st.length) tabOnly = true;
         const keys = [];
         for (let i = 0; i < st.length; i++) keys.push(st.key(i));
         keys.sort();
@@ -2423,7 +2736,7 @@ function install(window, cfg) {
     } catch (e) {
       cookie = "";
     }
-    return hash(s) + "." + hash(cookie);
+    return { storage: hash(s) + "." + hash(cookie), tabOnly };
   }
 
   // A loss in a result table often uses exactly the same CSS as a rejected form. Only discount
@@ -2633,7 +2946,12 @@ function install(window, cfg) {
       for (const re of [V1_EN, V1_HE]) for (const m of t.matchAll(re)) take(out.v1)(m);
       const undone = NO_RESULT.exec(t);
       if (undone) take(out.v1)(undone);
-      for (const m of ruleMatches(t)) take(out.v2)(m);
+      for (const m of ruleMatches(t)) {
+        // A task label can introduce an exercise. Preserve any actual
+        // refusal elsewhere in the text, including "a problem occurred".
+        if (/^problem$/i.test(m[0]) && /^(?:(?:math|algebra|word|practice) )?problem(?:\s*[:#]|\s+\d|$)/i.test(t)) continue;
+        take(out.v2)(m);
+      }
       for (const re of CONDITIONS) {
         const m = re.exec(t);
         if (m) take(out.v2)(m);
@@ -2718,47 +3036,193 @@ function install(window, cfg) {
     }
   }
 
+  // Keep a bounded action-local history. A final snapshot alone cannot distinguish
+  // "Draft → Saved → Draft" from an untouched page or a disappearing toast.
+  let watchedFields = [];
+  function liveField({ el, root }) {
+    if (el.isConnected) return el;
+    // A framework can replace an editor when applying or undoing a change.
+    // Only follow the same keyed field in the same document or shadow tree.
+    const next = el.id && root.getElementById(el.id);
+    return next?.isConnected && tagOf(next) === tagOf(el) && next.type === el.type && next.name === el.name ? next : null;
+  }
+  // Only callbacks on pre-action timer chains can supply unrelated ticks.
+  // A synchronous edit, a new timer or a nonnumeric reply still counts.
+  let ticks = new WeakMap();
+  const CLOCK = /^((?:(?:time(?: left| remaining| elapsed)?|elapsed(?: time)?|countdown|timer|remaining(?: time)?)\s*[:=]?\s*)?)(?:\d+:){0,2}\d+(?:[.,]\d+)?(\s*(?:\/\s*\d+(?:[.,]\d+)?\s*)?(?:ms|s|secs?|seconds?)?\s*(?:left|remaining)?)$/i;
+  function clockInitialized(r) {
+    const data = r.type === "characterData";
+    if (!data && (r.type !== "childList" || r.addedNodes.length !== 1)) return null;
+    const node = data ? r.target : r.addedNodes[0];
+    const el = data ? node.parentElement : r.target;
+    if (node.nodeType !== 3 || node.length > 80 || !el || el.nodeType !== 1 || !CLOCK.test(node.data.trim())) return null;
+    const key = (el.id + " " + (attr(el, "class") || "")).replace(/([a-z])([A-Z])/g, "$1 $2");
+    return attr(el, "role") === "timer" || /(?:^|[^a-z])(?:count[-_ ]?down|timer|clock|stopwatch|time[-_ ]?(?:left|remaining|elapsed))(?:[^a-z]|$)/i.test(key) ? el : null;
+  }
+  function timerTick(r) {
+    const data = r.type === "characterData";
+    if (!data && (r.type !== "childList" || r.removedNodes.length !== 1 || r.addedNodes.length !== 1 || r.removedNodes[0].nodeType !== 3)) return null;
+    const node = data ? r.target : r.addedNodes[0];
+    const previous = data ? r.oldValue : r.removedNodes[0].data;
+    if (node.nodeType !== 3 || !previous || previous.length > 80 || node.length > 80) return null;
+    const old = CLOCK.exec(previous.trim()), current = CLOCK.exec(node.data.trim());
+    if (!old || !current || old[1] !== current[1] || old[2] !== current[2]) return null;
+    return data ? node.parentElement : r.target;
+  }
+  function captureChanges(records, entries, background = false) {
+    if (background) {
+      records = records.filter(r => {
+        const region = timerTick(r);
+        if (!region) return true;
+        const data = r.type === "characterData";
+        const node = data ? r.target : r.addedNodes[0];
+        const previous = data ? r.oldValue : r.removedNodes[0].data;
+        const prior = ticks.get(region);
+        ticks.set(region, { node, current: node.data, previous: prior?.current === previous ? prior.previous : previous });
+        return false;
+      }).filter(r => !(r.type === "attributes" && r.attributeName === "style" && ticks.has(r.target)));
+    }
+    if (!records.length || entries.length >= 60) return records.length;
+    // Sample alongside the confirmation mutation. Keep field values out of
+    // the observation protocol, including any intermediate value.
+    for (const f of watchedFields) {
+      if (f.changed) continue;
+      const el = liveField(f);
+      if (el && el.value !== f.initial) f.changed = true;
+    }
+    const textOf = (node) => {
+      if (node.nodeType === 3) return node.data;
+      if (node.nodeType !== 1 || NEVER[tagOf(node)]) return "";
+      return node.textContent || "";
+    };
+    for (const r of records) {
+      if (entries.length >= 60) break;
+      const data = r.type === "characterData";
+      const region = data ? r.target.parentElement : r.target;
+      if (!region || NEVER[tagOf(region)]) continue;
+      if (r.type === "attributes") {
+        // A pre-rendered status can be revealed and hidden without any new text.
+        if (!/^(hidden|style|class|aria-hidden)$/.test(r.attributeName) ||
+            region.firstElementChild || !region.firstChild) continue;
+        const text = norm(textOf(region));
+        if (!text || text.length > 160 || !region.isConnected) continue;
+        beginPass();
+        if (visible(region) && attr(region, "aria-hidden") !== "true" &&
+            !entries.some(e => e.revealed && e.node === region && e.text === text)) {
+          entries.push({ node: region, region, text, revealed: true });
+        }
+        continue;
+      }
+      // Only a replacement in the same region is evidence of a return to
+      // earlier content. Appending a toast next to existing text isn't one.
+      const prior = data ? r.oldValue : r.removedNodes.length === 1 ? textOf(r.removedNodes[0]) : "";
+      const previous = prior && prior.length <= 300 ? norm(prior) : "";
+      for (const node of data ? [r.target] : r.addedNodes) {
+        if (entries.length >= 60) break;
+        const text = norm(textOf(node)).slice(0, 200);
+        // A blank value is distinct from a toast appended to a container.
+        const wasEmpty = node.nodeType === 3 && (data ? r.oldValue === "" :
+          !r.removedNodes.length && !r.previousSibling && !r.nextSibling && r.addedNodes.length === 1);
+        if (text) entries.push({ node, region, text, previous, data, wasEmpty });
+      }
+    }
+    return records.length;
+  }
+
+  function finishChanges(entries) {
+    beginPass();
+    const fields = watchedFields;
+    watchedFields = [];
+    const restoredField = fields.some(f => {
+      const el = f.changed && liveField(f);
+      return el && el.value === f.initial && visible(el);
+    });
+    const texts = [], gone = [], replacements = [], revealed = [];
+    for (const e of entries) {
+      const { node, region, text } = e;
+      const el = node.nodeType === 1 ? node : node.parentElement;
+      const there = node.isConnected && el && visible(el) && attr(el, "aria-hidden") !== "true" &&
+        norm(node.textContent).slice(0, 200) === text;
+      // Styling an existing control without changing its text isn't a reply.
+      if (e.revealed && there) {
+        revealed.push(text);
+        continue;
+      }
+      texts.push(text);
+      if (there) continue;
+      if (!gone.includes(text)) gone.push(text);
+      if (!e.revealed && region.nodeType === 1 && region.isConnected && visible(region)) {
+        const current = e.data && node.isConnected ? node.data : region.textContent || "";
+        if ((current || e.wasEmpty) && current.length <= 300 && norm(current) !== text) {
+          const control = !!region.closest('button, a[href], [role="button"], [role="progressbar"]');
+          replacements.push({ text, previous: e.previous, current: norm(current), control, busy: busyText(text), wasEmpty: e.wasEmpty });
+        }
+      }
+    }
+    let notices = [];
+    try {
+      notices = noticesIn(entries.filter(e => !e.revealed).map(e => e.node));
+    } catch {
+      // A detached node can no longer supply a notice.
+    }
+    return { texts, gone, notices, replacements, revealed, restoredField };
+  }
+
   // ---- "still working" indicators: the outcome of an action has not arrived while one of these is shown
-  const BUSY_SELECTOR = '[aria-busy="true"],[role="progressbar"],progress,[class*="spin"],[class*="load"],[class*="busy"],[class*="progress"],[class*="pending"],[class*="skeleton"],[class*="shimmer"]';
+  const BUSY_ID = /^(?:spinner|loader|loading|busy|loading[-_]?(?:spinner|overlay))$/i;
+  const BUSY_SELECTOR = '[aria-busy="true"],[role="progressbar"],progress,[class],[id]';
   const BUSY_CLASS = /(?:^|[\s_-])(?:spinner|spinning|spin|loading|loader|busy|progress(?:bar)?|pending|skeleton|shimmer)(?:$|[\s_-])/i;
-  const BUSY_START = /^(?:processing|loading|please wait|working|submitting|sending|saving|verifying|validating|checking|authori[sz]ing|authenticating|contacting|connecting|uploading|placing|paying|booking|updating|calculating|searching|redirecting|generating|preparing|one moment|just a (?:moment|sec(?:ond)?)|hold on|wait(?:ing)?|מעבד|מעבדים|טוען|טוענים|אנא המתן|אנא המתינו|נא להמתין|רק רגע|שולח|שולחים|שומר|שומרים|מאמת|מאמתים|בודק|בודקים|מתחבר|מעלה|מבצע|מבצעים|מעדכן|מחשב|מחפש|בתהליך|ממתין)(?![\w\u05D0-\u05EA])/i;
-  const BUSY_WHOLE = /^(?:(?:please wait|one moment|just a (?:moment|sec(?:ond)?)|hold on)(?:,? please)?|loading|processing|working|submitting|sending|saving|verifying|אנא המתן|אנא המתינו|נא להמתין|רק רגע|טוען|מעבד)[\s.…!]*$/i;
-  const BUSY_ANY = /processing|loading|please wait|working|submitting|sending|saving|verifying|validating|checking|authori[sz]ing|authenticating|contacting|connecting|uploading|placing|paying|booking|updating|calculating|searching|redirecting|generating|preparing|moment|hold on|wait|מעבד|טוענ?|המת[ןי]|להמתין|רגע|שולח|שומר|מאמת|בודק|מתחבר|מעלה|מבצע|מעדכן|מחשב|מחפש|בתהליך|ממתין/i;
+  const BUSY_START = /^(?:procesando|cargando|guardando|enviando|por favor espere|processing|loading|please wait|working|submitting|sending|saving|verifying|validating|checking|authori[sz]ing|authenticating|contacting|connecting|uploading|placing|paying|booking|updating|calculating|searching|redirecting|generating|preparing|one moment|just a (?:moment|sec(?:ond)?)|hold on|wait(?:ing)?|מעבד|מעבדים|טוען|טוענים|אנא המתן|אנא המתינו|נא להמתין|רק רגע|שולח|שולחים|שומר|שומרים|מאמת|מאמתים|בודק|בודקים|מתחבר|מעלה|מבצע|מבצעים|מעדכן|מחשב|מחפש|בתהליך|ממתין)(?![\w\u05D0-\u05EA])/i;
+  const BUSY_WHOLE = /^(?:(?:please wait|one moment|just a (?:moment|sec(?:ond)?)|hold on)(?:,? please)?|procesando|cargando|guardando|enviando|por favor espere|loading|processing|working|submitting|sending|saving|verifying|אנא המתן|אנא המתינו|נא להמתין|רק רגע|טוען|מעבד)[\s.…!]*$/i;
+  const BUSY_ANY = /procesando|cargando|guardando|enviando|por favor espere|processing|loading|please wait|working|submitting|sending|saving|verifying|validating|checking|authori[sz]ing|authenticating|contacting|connecting|uploading|placing|paying|booking|updating|calculating|searching|redirecting|generating|preparing|moment|hold on|wait|מעבד|טוענ?|המת[ןי]|להמתין|רגע|שולח|שומר|מאמת|בודק|מתחבר|מעלה|מבצע|מעדכן|מחשב|מחפש|בתהליך|ממתין/i;
   /** A short text that says the page is in the middle of something: "Processing payment…", "Please wait". */
   const busyText = (text) => text.length <= 60 && (BUSY_WHOLE.test(text) || (BUSY_START.test(text) && /(?:…|\.{2,})\s*$/.test(text)));
-  /** Labels of the busy indicators that are shown right now (at most 8). */
+  /** Labels of visible work in progress. Preserve multiplicity for before/after comparisons. */
   function busy() {
     const out = [];
-    const add = (label) => {
-      if (out.length < 8 && out.indexOf(label) === -1) out.push(label);
-    };
-    let nodes = [];
-    try {
-      nodes = document.querySelectorAll(BUSY_SELECTOR);
-    } catch (e) {
-      nodes = [];
+    const add = label => { if (out.length < 24) out.push(label); };
+    // Navigation already walks the composed DOM for other signals.
+    // A standalone poll only needs the much smaller candidate list.
+    const nodes = pass.hints ? pass.hints.busy : [];
+    if (!pass.hints) {
+      const scan = root => {
+        if (!root) return;
+        for (const el of root.querySelectorAll(BUSY_SELECTOR)) nodes.push(el);
+        for (const frame of root.querySelectorAll("iframe,frame")) {
+          try { if (frame.contentDocument) scan(frame.contentDocument); } catch { /* opaque */ }
+        }
+      };
+      scan(document);
+      for (const host of registry.shadowHosts) if (host.isConnected) scan(shadowOf(host));
     }
     for (const el of nodes) {
       const t = tagOf(el);
-      const marked = attr(el, "aria-busy") === "true" || t === "progress" || attr(el, "role") === "progressbar";
-      if (!marked && !BUSY_CLASS.test(attr(el, "class") || "")) continue;
-      if (t === "body" || t === "html") {
-        if (marked) add("the page is marked as busy");
-        continue;
+      const aria = attr(el, "aria-busy") === "true";
+      const progress = t === "progress" || attr(el, "role") === "progressbar";
+      if (!aria && !progress && !BUSY_CLASS.test(attr(el, "class") || "") && !BUSY_ID.test(el.id)) continue;
+      if (!aria && progress) {
+        const value = attr(el, "aria-valuenow") ?? attr(el, "value");
+        const max = Number(attr(el, "aria-valuemax") || attr(el, "max") || (t === "progress" ? 1 : 100));
+        if (value != null && max > 0 && Number(value) >= max) continue;
       }
-      if (visible(el)) add(brief(el));
+      if (!visible(el) || css(el, "opacity") === "0") continue;
+      if (t === "body" || t === "html") {
+        if (aria) add("the page is marked as busy");
+      } else add(brief(el));
     }
     textHits(BUSY_ANY, (el) => {
-      if (out.length >= 8) return;
+      if (out.length >= 24) return;
       const text = norm(el.textContent || "");
-      if (busyText(text) && visible(el)) add(JSON.stringify(text));
+      if (busyText(text.replace(/\u00e2\u20ac\u00a6$/, "…")) && visible(el) && css(el, "opacity") !== "0") add(JSON.stringify(text));
     });
     return out;
   }
 
   // ---- how the page itself marks a text: as an error (red, an error class, an alert role, ❌) or as a success
   // (green, a success class, ✓). This does not depend on the words of the message.
-  const BAD_TOKEN = /(?:^|[^a-z])(?:errors?|err|danger|invalid|fail(?:ed|ure)?|warn(?:ing)?|critical|fatal|negative|bad|problem|denied|declined|rejected|wrong|red)(?:[^a-z]|$)/i;
+  // "problem" also names ordinary content (e.g. an algebra exercise).
+  // Require a message or an explicit error cue in that case.
+  const BAD_TOKEN = /(?:^|[^a-z])(?:errors?|err|danger|invalid|fail(?:ed|ure)?|warn(?:ing)?|critical|fatal|negative|bad|denied|declined|rejected|wrong|red)(?:[^a-z]|$)/i;
   const GOOD_TOKEN = /(?:^|[^a-z])(?:success(?:ful)?|ok|done|positive|valid|confirm(?:ed|ation)?|green|saved|completed?)(?:[^a-z]|$)/i;
   const BAD_SIGN = /^[\s\p{P}]*(?:\u274C|\u2716|\u2717|\u2718|\u26D4|\u{1F6AB}|\u2757|\u203C|\u26A0|\u{1F534}|\u{1F6D1})/u;
   const GOOD_SIGN = /^[\s\p{P}]*(?:\u2713|\u2714|\u2705|\u{1F389}|\u{1F44D}|\u{1F7E2})/u;
@@ -3037,7 +3501,10 @@ function install(window, cfg) {
   }
 
   function probe(options) {
-    const snap = snapshot(Object.assign({ links: "none" }, options || {}));
+    watchedFields = [];
+    const controls = { editors: 0, fields: options?.watchFields ? watchedFields : null, ticks: options?.watchFields ? null : ticks };
+    ticks = new WeakMap();
+    const snap = snapshot(Object.assign({ links: "none" }, options, { controls }));
     pass.workflow = Boolean(options && options.workflow);
     // Some applications replace the view or use pushState without loading
     // another document. Avoid another DOM walk on normal actions.
@@ -3053,12 +3520,16 @@ function install(window, cfg) {
       url: window.location.href,
       title: document.title,
       lines: snap.text ? snap.text.split("\n") : [],
+      collections: options?.collections ? persistenceCollections(snap.text) : undefined,
+      interactive: snap.interactive,
+      editors: controls.editors,
+      openedControl: options?.launcher ? openedControl(options.launcher, true) : undefined,
       ...service,
       loginForm: loginFormVisible(),
       focusName: focus ? cut(nameOf(active), 120) : "",
       focus,
       scroll: HAS_LAYOUT ? [Math.round(window.scrollX), Math.round(window.scrollY)] : [registry.scroll.x, registry.scroll.y],
-      storage: storageDigest(),
+      ...storageDigest(),
       workflow: pass.workflow ? workflowSignals() : undefined,
       errors: errorSignals(),
       notices: { list: options && options.notices === false ? [] : attributeNotices() },
@@ -3603,6 +4074,10 @@ function install(window, cfg) {
       h1,
       replyLines: options && options.reply ? replyLines(body, text) : undefined,
       workflow: pass.workflow ? workflowSignals() : undefined,
+      // An initial load can have an unrelated background spinner. Only
+      // treat work in progress as the page itself when there is no usable UI.
+      busy: options?.checkLoading && !inter.length && text.length < 120 ? busy() : undefined,
+      contentAudit: !HAS_LAYOUT ? contentAudit(text) : undefined,
       textLength: text.length,
       words: text ? text.split(" ").length : 0,
       interactive: inter.length,
@@ -3651,10 +4126,27 @@ function install(window, cfg) {
   }
 
   const APP_ROOTS = "#root,#app,#__next,#__nuxt,#svelte,#app-root,app-root,#main-app,[data-reactroot],#gatsby-focus-wrapper,#___gatsby,[ng-app],[data-server-rendered],#q-app,#ember-app,.ember-application";
-  function contentAudit() {
+  // Checked only for pages where the light engine refused an actual load.
+  // A detached frame or a hidden ad should not explain a missing target.
+  function skippedFrame() {
     beginPass();
-    const body = document.body;
-    const text = body ? plainText(body) : "";
+    let kind = null;
+    everyElement(el => {
+      if (kind || NEVER[tagOf(el)]) return false;
+      if (!/^(iframe|frame)$/.test(tagOf(el)) || !visible(el)) return true;
+      if (el.hasAttribute("sandbox")) kind = "sandboxed";
+      else if (el.hasAttribute("srcdoc")) kind = "srcdoc";
+      else if (!el.contentDocument?.body) kind = "cross-origin";
+      return !kind;
+    });
+    return kind;
+  }
+
+  function contentAudit(text) {
+    if (text === undefined) {
+      beginPass();
+      text = document.body ? plainText(document.body) : "";
+    }
     const emptyRoots = [];
     try {
       for (const el of document.querySelectorAll(APP_ROOTS)) {
@@ -3719,6 +4211,67 @@ function install(window, cfg) {
     return document.documentElement ? "<!DOCTYPE html>" + document.documentElement.outerHTML : "";
   }
 
+  // A page can lose as many controls as it gains. Remember the actual visible
+  // nodes before the click, and only consider controls related to the launcher.
+  const SEARCH_HINT = /search|query|\bq\b|חיפוש|buscar|suche|recherche|بحث|検索|搜索/i;
+  let launch = null;
+  function launchCandidates(t, before = false) {
+    const nodes = new Set();
+    if (t.search) {
+      for (const el of t.root.querySelectorAll("input,textarea")) {
+        // Remember even fields with unrelated labels. Relabeling an existing
+        // visible field is not evidence that a new editor opened.
+        if (before) { nodes.add(el); continue; }
+        const field = editor(el);
+        if (field && (field.search || field.name === t.name || (field.suggest && t.root.activeElement === el))) nodes.add(el);
+      }
+    }
+    for (const id of t.regions) {
+      const region = t.root.getElementById(id);
+      if (!region) continue;
+      const selector = "input,textarea,select,button,a[href],[role],[contenteditable]";
+      if (region.matches(selector)) nodes.add(region);
+      for (const el of region.querySelectorAll(selector)) nodes.add(el);
+    }
+    return nodes;
+  }
+  function controlVisible(el) {
+    if (!visible(el) || (!HAS_LAYOUT && collapsedBy(el))) return false;
+    for (let n = el; n; n = parentOf(n)) {
+      if (css(n, "opacity") === "0" || lower(attr(n, "aria-hidden")) === "true") return false;
+    }
+    return true;
+  }
+  function beginLaunch(id) {
+    launch = null;
+    const el = element(id);
+    if (!el || !/^(button|link|clickable|tab|menuitem)$/.test(roleInfo(el).role) ||
+        (el.form && /^(submit|image|reset)$/.test(el.type))) return false;
+    const name = lower(nameOf(el));
+    const search = SEARCH_HINT.test(name) || /\bfind\b/i.test(name);
+    const regions = norm(attr(el, "aria-controls")).split(" ").filter(Boolean);
+    if (!search && !regions.length) return false;
+    const t = { id, name, root: el.getRootNode(), search, regions, visible: new WeakSet() };
+    for (const node of launchCandidates(t, true)) if (controlVisible(node)) t.visible.add(node);
+    launch = t;
+    return true;
+  }
+  function openedControl(id, final = false) {
+    const t = launch;
+    if (!t || t.id !== id) return null;
+    if (final) launch = null;
+    else beginPass();
+    // Observation must not scroll the page, move focus or send a test key.
+    for (const el of launchCandidates(t)) {
+      if (t.visible.has(el) || !el.isConnected || !roleInfo(el).interactive || !controlVisible(el) ||
+          isDisabled(el) || el.readOnly || lower(attr(el, "aria-readonly")) === "true" ||
+          css(el, "pointerEvents") === "none") continue;
+      if (HAS_LAYOUT ? !hitPoint(el, false).ok : final && coverAnalysis(el).cover) continue;
+      return ref(el);
+    }
+    return null;
+  }
+
   // Track the actual editor for this one action. A normal ref may still identify a connected, empty
   // placeholder after the site has moved focus to an autocomplete. Keep other refs and actions unchanged.
   let typing = null;
@@ -3731,7 +4284,7 @@ function install(window, cfg) {
     const name = lower(nameOf(el));
     const hints = [el.id, el.name, name, attr(el, "placeholder")].join(" ");
     const search = el.type === "search" || attr(el, "role") === "searchbox" ||
-      /search|query|\bq\b|חיפוש|buscar|suche|recherche|بحث|検索|搜索/i.test(hints) || Boolean(el.closest('search,[role="search"]'));
+      SEARCH_HINT.test(hints) || Boolean(el.closest('search,[role="search"]'));
     const suggest = attr(el, "role") === "combobox" || el.hasAttribute("aria-autocomplete") || /autocomplete|suggest/i.test(hints);
     return { id: el.id, key: el.name, name, search, suggest, form: el.form, parent: el.parentNode };
   }
@@ -3807,9 +4360,24 @@ function install(window, cfg) {
   const helpers = {
     focus(id) {
       const el = element(id);
-      if (!el) return false;
-      if (typeof el.focus === "function") el.focus();
-      return el.ownerDocument.activeElement === el;
+      if (!el || typeof el.focus !== "function") return false;
+      // A focus handler may immediately blur or remove the field. Capture
+      // the browser's own event before the handler runs, even in a shadow tree.
+      const root = el.getRootNode();
+      let received = false;
+      const observe = event => {
+        if (event.target === el && event.isTrusted && root.activeElement === el) received = true;
+      };
+      const listened = registry.listeners.get(root)?.has("focus");
+      root.addEventListener("focus", observe, true);
+      // This observer is not a page listener for cannotReact().
+      if (!listened) registry.listeners.get(root)?.delete("focus");
+      try {
+        el.focus();
+        return received || root.activeElement === el;
+      } finally {
+        root.removeEventListener("focus", observe, true);
+      }
     },
     selectAll(id) {
       const el = element(id);
@@ -3908,32 +4476,74 @@ function install(window, cfg) {
     },
   };
 
+  // Only synchronous reads can share a style/name cache. Start a new
+  // pass across every action, timer turn or subsequent caller observation.
+  function samePass(read) {
+    const hold = beginPass;
+    beginPass = () => {};
+    try {
+      return read();
+    } finally {
+      beginPass = hold;
+    }
+  }
+
+  function checkAction(id, action, options) {
+    const chk = check(id, action, options);
+    if (!chk.ok) return { check: chk };
+    return samePass(() => ({
+      check: chk, probe: probe(options?.probe), state: state(id), busy: busy(),
+      launcher: Boolean(options?.launcher && beginLaunch(id)),
+    }));
+  }
+
   return {
-    helpers, beginTyping, typingTarget,
+    helpers, beginTyping, typingTarget, openedControl, clockInitialized, timerTick, captureChanges, finishChanges,
+    persistenceFields, persistenceCollections: () => (beginPass(), persistenceCollections()), watchPersistence,
+    observePage(options) {
+      const signals = pageSignals();
+      return samePass(() => ({
+        signals, snap: snapshot(options), title: document.title,
+        html: options?.includeHtml ? outerHTML() : undefined,
+      }));
+    },
+    frameOwner,
+    frameInit: (base) => {
+      if (!refSeq) refSeq = base;
+      return { blocked: window.location.protocol === "chrome-error:" };
+    },
+    frameValidation: (id) => {
+      // In a no-script sandbox Chrome may suppress even our invalid-event
+      // listener. Read the browser's own validation state without firing events.
+      const target = element(id);
+      const form = tagOf(target) === "form" ? target : target?.form;
+      const field = document.activeElement;
+      if (!form || field?.form !== form || !field.matches(":user-invalid")) return null;
+      if (target !== form && !/^(submit|image)$/.test(target.type) && target !== field) return null;
+      return { name: field.name || field.id, message: validationText(field), label: nameOf(field) };
+    },
     helper: (name, ...args) => helpers[name](...args),
-    snapshot, resolve, check, state, probe, extract, pageSignals, contentAudit, metaRefresh, consent: () => (beginPass(), consent()),
-    /** check() and, when the element can be acted on, probe() and state(): one walk over the page instead of three. */
-    preflight: (id, action, options) => {
-      const chk = check(id, action, options);
-      if (!chk.ok) return { check: chk };
-      const hold = beginPass;
-      beginPass = () => {}; // keep the styles computed for the check
-      try {
-        return { check: chk, probe: probe(options && options.probe), state: state(id), busy: busy() };
-      } finally {
-        beginPass = hold;
-      }
+    snapshot, resolve, check, state, probe, extract, pageSignals, contentAudit, skippedFrame, metaRefresh, consent: () => (beginPass(), consent()),
+    checkAction,
+    resolveAction(target, match, action, options) {
+      beginPass();
+      pass.workflow = Boolean(options.probe?.workflow);
+      const resolved = resolveNow(target, match);
+      if (!resolved.ok) return { resolved };
+      const pre = samePass(() => checkAction(resolved.ref, action, {
+        ...options, launcher: options.launcher && !resolved.inFrame,
+      }));
+      return { resolved, pre };
+    },
+    probeAction(id, options) {
+      const snap = probe(options);
+      return samePass(() => ({ probe: snap, state: id == null ? null : state(id) }));
     },
     busy: () => (beginPass(), busy()),
     marksFor: (texts) => (beginPass(), marksFor(texts)),
     noticesFor: (texts) => (beginPass(), noticesFor(texts)),
     cannotReact: (id) => (beginPass(), cannotReact(id)),
     noticesIn: (nodes) => (beginPass(), noticesIn(nodes)),
-    nodeVisible: (node) => {
-      beginPass();
-      const el = node && node.nodeType === 1 ? node : node ? node.parentElement : null;
-      return Boolean(el) && visible(el);
-    },
     classifyTexts: (texts) =>
       (texts || []).map((t) => {
         const w = failureWords(String(t));

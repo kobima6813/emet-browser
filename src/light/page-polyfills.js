@@ -439,6 +439,9 @@ function install(window, host) {
     }
     const signal = request.signal;
     if (signal && signal.aborted) return Promise.reject(signal.reason || abortError());
+    // Capture the initiating document before any asynchronous body read.
+    // A same-turn history change cannot replace the referrer being checked.
+    const referrer = document.URL;
     return bodyToBytes(request._rawBody, request.headers).then(
       (bodyBytes) =>
         new Promise((resolve, reject) => {
@@ -457,7 +460,7 @@ function install(window, host) {
             credentials: request.credentials,
             mode: request.mode,
             redirect: request.redirect,
-            referrer: document.URL,
+            referrer,
           });
           const onAbort = () => {
             handle.abort();
@@ -480,7 +483,7 @@ function install(window, host) {
             },
             (e) => {
               if (signal) signal.removeEventListener("abort", onAbort);
-              reject(new TypeError("Failed to fetch" + (e && e.message ? ": " + e.message : "")));
+              reject(host.fetchFailure(new TypeError("Failed to fetch" + (e && e.message ? ": " + e.message : ""))));
             },
           );
         }),
@@ -971,6 +974,7 @@ function install(window, host) {
       const root = origAttach.call(this, init);
       if (init && init.mode === "closed") registry.closedShadow.set(this, root);
       registry.shadowHosts.add(this);
+      registry.observeShadow?.(root);
       return root;
     });
   }
@@ -1117,8 +1121,7 @@ function install(window, host) {
     });
   }
 
-  // ---------------------------------------------------------------- gaps found by comparing ~340 features with Chromium
-  // (bench/api-probe.js). Each one is something ordinary page code touches without a feature check.
+  // ---------------------------------------------------------------- browser APIs commonly used without a feature check
   const tryDef = (obj, name, value) => {
     if (obj && obj[name] === undefined) def(obj, name, value);
   };
