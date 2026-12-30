@@ -107,8 +107,13 @@ function createMcpGuard() {
       task: task || undefined,
       budget: SNAPSHOT_BUDGET,
     });
-    const results = await Promise.all(chunks.map(chunk => send(chunk)));
-    const result = results.find(item => item.decision === "BLOCK") || results.find(item => item.decision !== "ALLOW") || results.at(-1);
+    // Send chunks one at a time so a slow or queued check cannot pile up
+    // behind later chunks. Stop at the first non-ALLOW result.
+    let result = null;
+    for (const chunk of chunks) {
+      result = await send(chunk);
+      if (result.decision !== "ALLOW") break;
+    }
     coverage = coverageText(snap.html || "");
     coverageUrl = snap.url;
     lastPage = result;

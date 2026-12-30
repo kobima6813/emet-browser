@@ -77,7 +77,15 @@ function svgAgentText(svg) {
 }
 
 function dropNoise(html) {
-  const dom = new JSDOM(String(html || ""));
+  const source = String(html || "");
+  if (!/<(?:svg|noscript|template|iframe)\b/i.test(source)) {
+    return source
+      .replace(/<script\b[\s\S]*?<\/script>/gi, "")
+      .replace(/<style\b[\s\S]*?<\/style>/gi, "")
+      .replace(/<link\b[^>]*rel=["']?stylesheet["']?[^>]*>/gi, "")
+      .replace(/<!--[\s\S]*?-->/g, "");
+  }
+  const dom = new JSDOM(source);
   const document = dom.window.document;
   for (const node of [...document.querySelectorAll("script, style, link[rel='stylesheet']")]) node.remove();
   for (const svg of [...document.querySelectorAll("svg")]) {
@@ -252,9 +260,30 @@ function fits(body, budget) {
   return Buffer.byteLength(JSON.stringify(body)) <= budget;
 }
 
+let cleanCache = { raw: null, cleaned: null };
+let coverageCache = { raw: null, text: null };
+
 function cleanHtml(html) {
+  if (html === cleanCache.raw) return cleanCache.cleaned;
   const cleaned = dropNoise(redactHtml(html));
-  return cleaned.trim() ? cleaned : "<!--empty-->";
+  const value = cleaned.trim() ? cleaned : "<!--empty-->";
+  cleanCache = { raw: html, cleaned: value };
+  return value;
+}
+
+function jsonContentBytes(value) {
+  let extra = 0;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code === 0x22 || code === 0x5c || code === 0x08 || code === 0x09 || code === 0x0a || code === 0x0c || code === 0x0d) extra += 1;
+    else if (code < 0x20) extra += 5;
+  }
+  return Buffer.byteLength(value) + extra + 2;
+}
+
+function bodyBytes(url, html, action, task) {
+  const empty = Buffer.byteLength(JSON.stringify(wireBody(url, "", action, task)));
+  return empty - 2 + jsonContentBytes(html);
 }
 
 function splitOversized(part, budget) {
@@ -270,11 +299,19 @@ function splitOversized(part, budget) {
   return pieces;
 }
 
-function splitElements(html) {
+let domCache = { cleaned: null, dom: null, parts: null };
+
+function parsedClean(html) {
+  if (domCache.cleaned === html) return domCache;
   const dom = new JSDOM(html);
   const root = dom.window.document.body || dom.window.document.documentElement;
   const parts = [...root.childNodes].flatMap(node => splitOversized(node.outerHTML || node.textContent || "", SNAPSHOT_BUDGET)).filter(Boolean);
-  return parts.length ? parts : [html];
+  domCache = { cleaned: html, dom, parts: parts.length ? parts : [html] };
+  return domCache;
+}
+
+function splitElements(html) {
+  return parsedClean(html).parts;
 }
 
 function takeOverlap(parts, end, overlap) {
@@ -302,22 +339,29 @@ function snapshotChunks({ url, html, action, task, budget = SNAPSHOT_BUDGET }) {
   let index = 0;
   while (index < parts.length && chunks.length < CHUNK_CAP) {
     const start = chunks.length ? takeOverlap(parts, index, CHUNK_OVERLAP) : 0;
-    let end = index;
+    let end = start;
     let html = "";
+    let htmlBytes = 2;
+    const chunkAction = chunks.length ? undefined : action;
+    const baseBytes = bodyBytes(cleanUrl, "", chunkAction, task) - 2;
     while (end < parts.length) {
-      const next = html + parts[end];
-      const body = wireBody(cleanUrl, next, chunks.length ? undefined : action, task);
-      if (!fits(body, budget) && html) break;
-      html = next;
+      const partBytes = jsonContentBytes(parts[end]) - 2;
+      if (html && end >= index && baseBytes + htmlBytes + partBytes > budget) break;
+      html += parts[end];
+      htmlBytes += partBytes;
       end++;
-      if (!fits(wireBody(cleanUrl, html, chunks.length ? undefined : action, task), budget)) break;
     }
-    if (!html) throw new RangeError("Cloud check exceeds snapshot budget");
+    if (end <= index) {
+      html = parts[index];
+      end = index + 1;
+    }
+    if (!html || baseBytes + htmlBytes > budget) {
+      throw new RangeError("Cloud check exceeds snapshot budget");
+    }
     chunks.push({
-      ...wireBody(cleanUrl, html, chunks.length ? undefined : action, task),
+      ...wireBody(cleanUrl, html, chunkAction, task),
       truncated: end < parts.length,
     });
-    if (end <= index) throw new RangeError("Cloud check exceeds snapshot budget");
     index = end;
   }
   if (index < parts.length) throw new RangeError("Page content exceeds the cloud check chunk cap");
@@ -330,17 +374,36 @@ function snapshotKey(body) {
   })).digest("hex");
 }
 
-function coverageText(html) {
-  const { dom } = controlNodes(cleanHtml(html));
-  for (const el of [...dom.window.document.querySelectorAll("*")]) {
-    const hint = [el.id, el.className, el.getAttribute("aria-label"), el.getAttribute("role")].join(" ");
-    if (COUNTER_HINT.test(hint) && /^\d+$/.test(visibleText(el))) el.textContent = "#";
-  }
-  return visibleText(dom.window.document.body || dom.window.document.documentElement)
+function coverageFrom(root) {
+  let out = "";
+  const walk = node => {
+    if (node.nodeType === 3) {
+      out += node.nodeValue;
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const hint = [node.id, node.className, node.getAttribute("aria-label"), node.getAttribute("role")].join(" ");
+    if (COUNTER_HINT.test(hint) && /^\d+$/.test(visibleText(node))) {
+      out += "#";
+      return;
+    }
+    for (const child of node.childNodes) walk(child);
+  };
+  walk(root);
+  return out
     .replace(/\b\d{1,2}:\d{2}:\d{2}\b|\b\d{1,2}:\d{2}\b/g, "")
     .replace(/\b\d+\s*(?:ms|s|sec|secs|seconds)\b/gi, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function coverageText(html) {
+  if (html === coverageCache.raw) return coverageCache.text;
+  const cleaned = cleanHtml(html);
+  const { dom } = parsedClean(cleaned);
+  const text = coverageFrom(dom.window.document.body || dom.window.document.documentElement);
+  coverageCache = { raw: html, text };
+  return text;
 }
 
 function coveredBy(checked, current) {
