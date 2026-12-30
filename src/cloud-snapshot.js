@@ -63,62 +63,44 @@ function redactUrl(value) {
   return url.href;
 }
 
+function svgAgentText(svg) {
+  const bits = [];
+  const label = (svg.getAttribute("aria-label") || svg.getAttribute("title") || "").trim();
+  if (label) bits.push(label);
+  for (const node of svg.querySelectorAll("text, title, desc, foreignObject, [aria-label]")) {
+    const aria = (node.getAttribute("aria-label") || "").trim();
+    if (aria) bits.push(aria);
+    const text = String(node.textContent || "").replace(/\s+/g, " ").trim();
+    if (text) bits.push(text);
+  }
+  return [...new Set(bits)].join(" ");
+}
+
 function dropNoise(html) {
-  return String(html || "")
-    .replace(/<script\b[\s\S]*?<\/script>/gi, "")
-    .replace(/<style\b[\s\S]*?<\/style>/gi, "")
-    .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, "")
-    .replace(/<svg\b[\s\S]*?<\/svg>/gi, "")
-    .replace(/<link\b[^>]*rel=["']?stylesheet["']?[^>]*>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
-}
-
-function hidingStyle(value) {
-  return /display\s*:\s*none|visibility\s*:\s*hidden/i.test(value || "");
-}
-
-function preserveIconNames(document) {
-  for (const el of document.querySelectorAll("button, a, summary, [role='button'], [role='link']")) {
-    if (accessibleName(el)) continue;
-    const icon = el.querySelector("[aria-label], [title], img[alt], svg[aria-label], svg title");
-    const name = icon && (icon.getAttribute("aria-label") || icon.getAttribute("title") || icon.getAttribute("alt") || icon.textContent || "");
-    if (name && name.trim()) el.setAttribute("aria-label", name.trim());
-  }
-}
-
-function compactHtml(html) {
-  const source = redactHtml(html);
-  const dom = new JSDOM(source);
+  const dom = new JSDOM(String(html || ""));
   const document = dom.window.document;
-  preserveIconNames(document);
-  for (const node of [...document.querySelectorAll("script, style, noscript, svg, link[rel='stylesheet']")]) node.remove();
-  for (const el of [...document.querySelectorAll("*")]) {
-    for (const attr of [...el.attributes]) {
-      const name = attr.name.toLowerCase();
-      if (name === "style") {
-        if (!hidingStyle(attr.value)) el.removeAttribute(attr.name);
-        continue;
-      }
-      if (name === "class") {
-        const kept = attr.value.split(/\s+/).filter(token => /hidden|sr-only|visually|collapse|invisible/i.test(token));
-        if (kept.length) el.setAttribute("class", kept.join(" "));
-        else el.removeAttribute("class");
-        continue;
-      }
-      if (name.startsWith("data-") && !/hidden|visible|state|toggle|menu|modal|open/i.test(name)) {
-        el.removeAttribute(attr.name);
-        continue;
-      }
-      if (/^(width|height|align|bgcolor|color|border|cellpadding|cellspacing|valign|nowrap|frame|rules)$/i.test(name)) {
-        el.removeAttribute(attr.name);
-      }
-    }
+  for (const node of [...document.querySelectorAll("script, style, link[rel='stylesheet']")]) node.remove();
+  for (const svg of [...document.querySelectorAll("svg")]) {
+    const span = document.createElement("span");
+    span.textContent = svgAgentText(svg);
+    svg.replaceWith(span);
   }
-  const walker = document.createTreeWalker(document.body || document.documentElement, 4);
-  const texts = [];
-  while (walker.nextNode()) texts.push(walker.currentNode);
-  for (const node of texts) node.textContent = node.textContent.replace(/\s+/g, " ");
-  return dropNoise("<!DOCTYPE html>" + document.documentElement.outerHTML);
+  for (const node of [...document.querySelectorAll("noscript, template")]) {
+    const span = document.createElement("span");
+    const source = node.tagName === "TEMPLATE" ? node.content?.textContent || node.innerHTML : node.textContent;
+    span.textContent = String(source || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    node.replaceWith(span);
+  }
+  for (const frame of document.querySelectorAll("iframe[srcdoc]")) {
+    const span = document.createElement("span");
+    span.textContent = String(frame.getAttribute("srcdoc") || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    frame.append(span);
+  }
+  const walker = document.createTreeWalker(document, 128);
+  const comments = [];
+  while (walker.nextNode()) comments.push(walker.currentNode);
+  for (const comment of comments) comment.remove();
+  return "<!DOCTYPE html>" + document.documentElement.outerHTML;
 }
 
 function visibleText(node) {
@@ -165,7 +147,6 @@ function accessibleName(el) {
     }
     return (el.getAttribute("name") || el.id || "").trim();
   }
-  if (tag === "summary") return visibleText(el) || (el.getAttribute("title") || "").trim();
   return visibleText(el) || (el.getAttribute("title") || el.getAttribute("alt") || "").trim();
 }
 
@@ -179,7 +160,7 @@ function isVisible(el) {
 
 function controlNodes(html) {
   const dom = new JSDOM(html);
-  const nodes = [...dom.window.document.querySelectorAll("a[href], button, summary, input, select, textarea, [role='button'], [role='link'], [role='textbox'], [role='checkbox'], [role='combobox'], [role='searchbox']")];
+  const nodes = [...dom.window.document.querySelectorAll("a[href], button, input, select, textarea, [role='button'], [role='link'], [role='textbox'], [role='checkbox'], [role='combobox']")];
   return { dom, nodes: nodes.filter(isVisible) };
 }
 
@@ -248,32 +229,12 @@ function sameSite(pageUrl, href) {
 }
 
 function lowRiskFallback(tool, target, pageUrl) {
-  if (!target) return false;
-  if (SENSITIVE_WORDING.test(target.name || "") || SENSITIVE_WORDING.test(target.href || "") || SENSITIVE_WORDING.test(target.formAction || "")) {
-    return false;
-  }
-  if (tool === "click" && (target.tag === "a" || target.role === "link")) {
-    if (target.inForm) return false;
-    if (!target.href || /^(javascript:|data:|#)/i.test(target.href)) return false;
-    return sameSite(pageUrl, target.href);
-  }
-  const search = target.inputType === "search" || target.role === "searchbox" || /search/i.test(target.name || "");
-  if ((tool === "click" || tool === "submit" || tool === "press") && search && target.inForm) {
-    const method = String(target.formMethod || "get").toLowerCase();
-    if (method !== "get") return false;
-    return !target.formAction || sameSite(pageUrl, target.formAction);
-  }
-  return false;
-}
-
-function focusHtml(html, target) {
-  const { dom, nodes } = controlNodes(html);
-  const chosen = identifyTarget(nodes, target);
-  if (!chosen) return html;
-  const form = chosen.closest("form");
-  const root = form || chosen.closest("nav, main, section, article, header, footer") || chosen.parentElement || chosen;
-  const title = dom.window.document.title ? "<title>" + dom.window.document.title + "</title>" : "";
-  return "<!DOCTYPE html><html><head>" + title + "</head><body>" + root.outerHTML + "</body></html>";
+  if (tool !== "click") return false;
+  if (!target || (target.tag !== "a" && target.role !== "link")) return false;
+  if (target.inForm) return false;
+  if (!target.href || /^(javascript:|data:|#)/i.test(target.href)) return false;
+  if (SENSITIVE_WORDING.test(target.name || "") || SENSITIVE_WORDING.test(target.href)) return false;
+  return sameSite(pageUrl, target.href);
 }
 
 function wireBody(url, html, action, task) {
@@ -292,7 +253,7 @@ function fits(body, budget) {
 }
 
 function cleanHtml(html) {
-  const cleaned = compactHtml(html);
+  const cleaned = dropNoise(redactHtml(html));
   return cleaned.trim() ? cleaned : "<!--empty-->";
 }
 
@@ -399,19 +360,17 @@ function clip(value, max) {
 }
 
 function actionPayload(type, resolved, html) {
-  const focused = focusHtml(html, resolved);
-  const prepared = disambiguateHtml(focused, resolved);
-  const fallback = prepared.name ? prepared : disambiguateHtml(html, resolved);
+  const prepared = disambiguateHtml(html, resolved);
   const action = { type: clip(type, 64) };
   const ref = resolved?.ref !== undefined && resolved?.ref !== null ? "@" + resolved.ref : undefined;
   if (ref) action.ref = clip(ref, 128);
-  if (fallback.name) action.name = clip(fallback.name, 512);
-  return { action, html: fallback.html, name: fallback.name };
+  if (prepared.name) action.name = clip(prepared.name, 512);
+  return { action, html: prepared.html, name: prepared.name };
 }
 
 module.exports = {
   SNAPSHOT_BUDGET, CHUNK_CAP, CHUNK_OVERLAP, PAGE_ACTIONS, CONTROL_ACTIONS, READ_TOOLS, RISKY_TOOLS,
-  redactHtml, redactUrl, dropNoise, compactHtml, fitSnapshot, snapshotChunks, snapshotKey, pageFingerprint,
-  snapshotControls, uniqueName, actionPayload, disambiguateHtml, lowRiskFallback, focusHtml,
+  redactHtml, redactUrl, dropNoise, fitSnapshot, snapshotChunks, snapshotKey, pageFingerprint,
+  snapshotControls, uniqueName, actionPayload, disambiguateHtml, lowRiskFallback,
   coverageText, coveredBy, accessibleName, TRUNCATED,
 };

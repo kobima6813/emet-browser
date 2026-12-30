@@ -11,8 +11,8 @@
 - Fail closed when a consequential control cannot be checked, disambiguate duplicate labels in the control snapshot, and compute select names the same way as the page map.
 - Recheck when returned content was not covered by the last snapshot, ignore only clock and counter churn, and check large pages in capped chunks.
 - Pin the MCP task from the CLI, lock the first agent task for the whole session, and require interactive confirmation before trusting a host.
-- Split large snapshots on element boundaries with overlap, compact non-semantic markup, check chunks in parallel, and reuse unchanged chunks.
-- Resolve more benign controls with a focused snapshot, including duplicate menu buttons, summaries, symbol controls and GET search fields.
+- Split large snapshots on element boundaries with overlap, check chunks in parallel, and reuse unchanged chunks.
+- Keep agent-visible text from SVG, noscript, template, iframe srcdoc, object, canvas, meta and option values in the checked snapshot.
 
 ## 1.0.3
 
