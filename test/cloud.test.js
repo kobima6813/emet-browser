@@ -68,6 +68,11 @@ test("reject unsafe destinations, redirects, timeouts, malformed and oversized d
   for (const pattern of [/307/, /401/, /Invalid cloud check JSON/, /Invalid cloud check result/, /128 KiB/]) {
     await assert.rejects(check(page), pattern);
   }
+  const limited = await listen(t, (req, res) => {
+    req.resume();
+    res.writeHead(429, { "Retry-After": "9" }).end();
+  });
+  await assert.rejects(createCloudClient({ url: limited, apiKey }).check(page), /Retry-After: 9/);
   assert.equal(calls, 5);
   await assert.rejects(createCloudClient({ url, apiKey, timeoutMs: 100 }).check(page), { name: "TimeoutError" });
 });

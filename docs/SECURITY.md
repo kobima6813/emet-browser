@@ -24,6 +24,12 @@ The light reader uses a separate engine with copied cookies and local storage. C
 
 ## Optional checks
 
-Only an explicit `emet check` or client `check()` call transmits the supplied context. Configure the service URL yourself, keep the key in a secret store and send the smallest useful redacted fragment. HTML can contain private content, tokens and hidden fields. The client does not automatically remove those values. Prefer a separate process for checks when browsing untrusted sites.
+Only an explicit `emet check` or client `check()` call transmits the supplied context, unless MCP checks are opted in. Configure the service URL yourself and keep the key in a secret store. `emet cloud enable` writes the URL and key to `~/.emet/cloud.json` with owner-only permissions and does not put the key in Claude, Codex, Cursor or Windsurf config. Prefer a separate process for checks when browsing untrusted sites.
 
-An unavailable service or an invalid response rejects the operation. An unconfigured client returns `null`. If your application requires a check, proceed only on an explicit `ALLOW`.
+`emet check` still sends the HTML you supply. Redact that input yourself.
+
+MCP checks, when enabled, send a snapshot of the current page before `open`, `observe`, `extract`, `click`, `fill`, `select` or `press`. The JSON body is `{ url, html, action: { type, name?, ref? } }`. The client clears values on password inputs, hidden inputs, and fields whose name, id or autocomplete looks like a password, token, secret, session, card or one-time code. It also replaces query values with similar names and drops URL credentials and fragments. It does not send cookies, local storage, request headers or the text passed to `fill`. Visible page content, including account details on a signed-in page, can still be present. Do not enable MCP checks on an attached or signed-in session unless you accept that snapshot leaving the machine.
+
+The API key stays in the MCP process closure. MCP copies the key, then drops `EMET_CLOUD_API_KEY` from the environment. Other browser commands drop it before any page starts. Child Chromium processes and the synchronous XHR worker also drop it. The key is not interpolated into scenarios, tool results or logs. `emet-safe mcp` still scrubs the environment and uses a private home directory, so saved credentials are not visible there and MCP checks stay off.
+
+An unavailable service or an invalid response rejects the operation. An unconfigured client returns `null`. If your application requires a check, proceed only on an explicit `ALLOW`. MCP uses that rule: `BLOCK`, `REVIEW` and every check failure stop the tool and are not treated as `ALLOW`.

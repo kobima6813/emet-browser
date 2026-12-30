@@ -148,13 +148,13 @@ Measured on 30 December 2026 with emet-browser 1.0.3. A deterministic scripted a
 
 ## emet-cloud (optional)
 
-**Sending agents onto pages you don't trust?** emet-cloud is an upcoming hosted page-security check. You'll be able to send a page and the action your agent is about to take, and get back `ALLOW`, `REVIEW` or `BLOCK`.
+**Sending agents onto pages you don't trust?** emet-cloud is an optional hosted page-security check. You can send a page and the action your agent is about to take, and get back `ALLOW`, `REVIEW` or `BLOCK`. MCP can run that check automatically before the agent acts.
 
 <a href="https://emetbrowser.com"><img src="https://img.shields.io/badge/Request%20early%20access-10b981?style=for-the-badge" alt="Request early access"></a>
 
 [Request early access at emetbrowser.com](https://emetbrowser.com).
 
-It's off by default. Nothing is sent unless you configure it and ask for a check.
+It's off by default. Nothing is sent unless you configure credentials. Manual checks still need an explicit `emet check`. MCP checks stay off until you opt in.
 
 ## Reference
 
@@ -251,7 +251,15 @@ For a long-lived tab, create a `Session` with `LightEngine` or `ChromiumEngine`.
 <details>
 <summary><b>emet-cloud client details</b></summary>
 
-To use a hosted check once you have access, set `EMET_CLOUD_URL` to the service origin and supply `EMET_CLOUD_API_KEY` through your environment. HTTPS is required outside loopback. An explicit check sends the supplied URL, HTML and optional context. Redact secrets before sending anything.
+To use a hosted check once you have access, set `EMET_CLOUD_URL` to the service origin and supply `EMET_CLOUD_API_KEY` through your environment, or run `emet cloud enable --url URL` and paste the key on stdin. HTTPS is required outside loopback. An explicit check sends the supplied URL, HTML and optional context. Redact secrets before sending anything.
+
+MCP checks are a separate opt-in. After the four clients already run `emet mcp`, enable checks once for the user account:
+
+```sh
+emet cloud enable --url https://your-emet-cloud-origin
+```
+
+That writes `~/.emet/cloud.json` with owner-only permissions. Restart Claude Code, Codex, Cursor or Windsurf afterwards. The key is not written into those clients' MCP config. `EMET_CLOUD_MCP=1` plus credentials also enables MCP checks. With no credentials, MCP behavior stays the same as a local-only install.
 
 ```sh
 emet check https://example.org/catalog --html catalog.html --task "Read the catalog"
@@ -284,6 +292,10 @@ The client sends a JSON `POST /v1/check` with a bearer token. The request is lim
 ```
 
 The default timeout is ten seconds. Redirects, non-200 status codes and invalid responses reject the promise. The application decides how to act on a result.
+
+When MCP checks are enabled, `open`, `observe`, `extract`, `click`, `fill`, `select` and `press` check the current page first. The request contains the page URL, a redacted HTML snapshot, and the tool name with the resolved control name and `@` reference when there is one. Password, hidden and similarly named field values are cleared. Query values that look like tokens are replaced. Typed `fill` values, cookies, storage and request headers are not added as separate fields. Pages over 1 MiB are truncated to fit. An unchanged snapshot and action reuse the last completed decision.
+
+Only `ALLOW` lets the tool continue. `BLOCK` stops it and returns the summary and reasons. `REVIEW` also stops it: REVIEW is not treated as ALLOW, and MCP has no silent override. Missing credentials, HTTP 401, 402, 413, 429, 5xx, timeouts and invalid responses fail closed the same way. A 429 reply includes `Retry-After` when the service sends it.
 
 </details>
 

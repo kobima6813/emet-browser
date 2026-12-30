@@ -6,7 +6,7 @@ const path = require("node:path");
 
 // The test runner starts each suite in a new process. The engines modify
 // DOM prototypes, and the CLI tests should never touch real client settings.
-const core = ["cloud", "compat", "cookies", "actions", "workflow", "mcp", "setup", "persistence", "save-patterns", "save-verification"];
+const core = ["cloud", "compat", "cookies", "actions", "workflow", "mcp", "mcp-cloud", "setup", "persistence", "save-patterns", "save-verification"];
 const all = process.argv.includes("--all");
 const files = all
   ? fs.readdirSync(__dirname).filter(f => f.endsWith(".test.js")).sort()
@@ -19,8 +19,9 @@ try {
     ...files.map(f => path.join(__dirname, f)),
   ], {
     stdio: "inherit",
-    env: { ...process.env, TEMP: tmp, TMP: tmp, TMPDIR: tmp, EMET_WORKFLOWS: path.join(tmp, "workflows"),
-      EMET_CLOUD_URL: "", EMET_CLOUD_API_KEY: "", EMET_TEST_ALL: all ? "1" : "" },
+    env: { ...process.env, TEMP: tmp, TMP: tmp, TMPDIR: tmp, HOME: tmp, USERPROFILE: tmp,
+      EMET_WORKFLOWS: path.join(tmp, "workflows"), EMET_CLOUD_CREDENTIALS: path.join(tmp, "cloud.json"),
+      EMET_CLOUD_URL: "", EMET_CLOUD_API_KEY: "", EMET_CLOUD_MCP: "", EMET_TEST_ALL: all ? "1" : "" },
   });
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;

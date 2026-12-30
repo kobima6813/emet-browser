@@ -108,12 +108,15 @@ const HELP = `emet — local browser automation with action verification
   emet workflow run NAME [--var N=V]        verify each required step and check recorded controls for changes
   emet workflow list | show NAME | delete NAME      (--dir DIR or EMET_WORKFLOWS sets the storage location)
   emet check <url> --html FILE [--task TEXT]       send HTML to the configured service (- reads stdin)
-       Set EMET_CLOUD_URL and EMET_CLOUD_API_KEY to enable checks. A disabled check returns null.
+       Set EMET_CLOUD_URL and EMET_CLOUD_API_KEY, or run emet cloud enable. A disabled check returns null.
        Exit 0 for ALLOW or disabled, 1 for REVIEW or BLOCK, 2 for usage errors, 3 for service errors.
+  emet cloud enable --url URL       save the API key from stdin to a user-only credentials file
+  emet cloud status | disable       show whether checks are configured, or remove the saved credentials
   emet open <url>                   load one page and print its agent map
        --json | --text | --html       full JSON / plain page text / rendered HTML instead of the map
        --interactive                  only actionable elements
   emet mcp                          start an MCP server on stdin/stdout (see SKILL.md)
+                                      Optional cloud checks stay off until emet cloud enable or EMET_CLOUD_MCP=1
   emet setup <agent> [--write]       preview agent configuration or explicitly install it (emet setup --help)
   emet serve                        keep one session open using JSON lines on stdin/stdout
   emet doctor                       check this machine (Node version, module support, Chromium)
@@ -398,6 +401,10 @@ async function main(argv) {
     process.exitCode = await require("./agent/setup").main(argv.slice(1));
     return;
   }
+  if (argv[0] === "cloud") {
+    process.exitCode = await require("./cloud-cli").main(argv.slice(1));
+    return;
+  }
   const args = parseArgs(argv);
   const cmd = args._[0];
   if (args.version) {
@@ -410,8 +417,11 @@ async function main(argv) {
   }
   // Browser commands have no use for the service credential. Keep it out
   // of page processes, scenario interpolation and child browsers.
-  if (cmd !== "check") {
+  // MCP copies the key into a closure, then deletes it from the environment.
+  if (cmd !== "check" && cmd !== "mcp") {
     delete process.env.EMET_CLOUD_API_KEY;
+    reexecWithModules(argv);
+  } else if (cmd === "mcp") {
     reexecWithModules(argv);
   }
   enableCompileCache();
