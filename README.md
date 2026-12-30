@@ -271,7 +271,9 @@ To skip remote checks for a host you already trust:
 npx emet-browser cloud trust add example.com
 ```
 
-The allowlist lives in a user-only file beside the credentials. The agent cannot edit it. A skipped check is reported as `cloud.trusted: true`; REVIEW is never treated as ALLOW.
+Adding a host requires an interactive confirmation. Trusting a host skips **all** checks on that host. The allowlist lives in a user-only file beside the credentials. An agent with shell access could still edit that file. A skipped check is reported as `cloud.trusted: true`; REVIEW is never treated as ALLOW.
+
+Pin the user's instruction for MCP checks with `npx emet-browser cloud task "Read the catalog"`. A pinned task wins over `open.task`. If the agent supplies `task`, the first value is locked for the whole MCP session.
 
 ```sh
 emet check https://example.org/catalog --html catalog.html --task "Read the catalog"
@@ -305,11 +307,11 @@ The client sends a JSON `POST /v1/check` with a bearer token. The request is lim
 
 The default timeout is ten seconds. Redirects, non-200 status codes and invalid responses reject the promise. The application decides how to act on a result.
 
-When MCP checks are enabled, `open` sends `action.type` `open`. `observe` and `extract` omit `action` and share one page-level verdict for that navigation. `click`, `fill` and `select` send a supported control action with a name that uniquely matches a visible control in the snapshot. `press` maps Enter or Space to `click` or `submit` on the named control; other keys reuse the page check. Optional `open.task` is the user's trusted instruction and stays fixed until the next `open`.
+When MCP checks are enabled, `open` sends `action.type` `open`. `observe` and `extract` omit `action` and reuse a page-level verdict only while the content returned to the agent was covered by the checked snapshot. Clocks and simple counters are ignored as trivial churn. `click`, `fill` and `select` send a supported control action. Select names follow the page map and do not include option text. If two controls share a label, the snapshot for that check keeps the target's real name and form context and disambiguates the other duplicates. `press` maps Enter or Space to `click` or `submit`.
 
-The snapshot drops scripts, styles and SVG first and stays near 400 KB. Password, hidden and similarly named field values are cleared. Query values that look like tokens are replaced. Typed `fill` values, cookies, storage and request headers are not added as separate fields.
+The snapshot drops scripts, styles and SVG first and stays near 400 KB. Larger pages are checked in additional chunks, up to four chunks. If content still remains, the tool fails closed and does not return the unchecked page. Password, hidden and similarly named field values are cleared. Query values that look like tokens are replaced. Typed `fill` values, cookies, storage and request headers are not added as separate fields.
 
-A page-level ALLOW is cached for that navigation, including trivial DOM churn that leaves the URL and control names unchanged. Risky actions still get a fresh control check. If the service returns REVIEW with `action_unresolved`, MCP falls back to the page-level verdict and continues only when that page check is ALLOW, with `cloud.action_verified: false`. That keeps ordinary pages usable without treating the unresolved action as verified.
+Risky actions always get a control check. If a control still cannot be checked, MCP fails closed for form submission, cross-site targets, sensitive wording and unknown targets. A page-level fallback is used only for a clearly low-risk same-site navigation link, and the result is marked `cloud.action_verified: false`.
 
 Only `ALLOW` lets the tool continue. `BLOCK` stops it and returns the summary and reasons. Other `REVIEW` results also stop it. Missing credentials, HTTP 401, 402, 413, 429, 5xx, timeouts and invalid responses fail closed the same way. A 429 reply includes `Retry-After` when the service sends it. The default service limit is 60 checks per minute per key. Each completed check costs one credit. A stopped page stays loaded until the next `open` or `close`.
 

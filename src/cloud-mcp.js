@@ -4,8 +4,8 @@ const {
   createCloudClient, loadCloudCredentials, mcpChecksRequested, hostTrusted,
 } = require("./cloud");
 const {
-  SNAPSHOT_BUDGET, READ_TOOLS, RISKY_TOOLS, fitSnapshot, snapshotKey, pageFingerprint,
-  uniqueName, actionPayload,
+  SNAPSHOT_BUDGET, READ_TOOLS, RISKY_TOOLS, snapshotChunks, snapshotKey,
+  actionPayload, lowRiskFallback, coverageText, coveredBy,
 } = require("./cloud-snapshot");
 
 const CHECKED = new Set(["open", "observe", "extract", "click", "fill", "select", "press"]);
@@ -40,18 +40,16 @@ function failure(error) {
     retry + " " + String(error?.message || error).slice(0, 240);
 }
 
-function unresolved(result) {
-  return result?.decision === "REVIEW" && result.reasons.some(reason => reason.code === "action_unresolved");
-}
-
 function createMcpGuard() {
   let requested = false;
   let client = { enabled: false, check: async () => null };
   let setupError = null;
+  let pinnedTask = "";
   try {
     requested = mcpChecksRequested();
     if (requested) {
       const creds = loadCloudCredentials();
+      pinnedTask = String(creds.task || "").trim().slice(0, 8192);
       client = createCloudClient({ url: creds.url, apiKey: creds.apiKey });
       if (!client.enabled) setupError = new Error("MCP cloud checks are enabled but EMET_CLOUD_URL and an API key are missing");
     }
@@ -62,13 +60,15 @@ function createMcpGuard() {
   delete process.env.EMET_CLOUD_API_KEY;
 
   const cache = new Map();
-  let task = null;
-  let taskLocked = false;
-  let navigation = { url: null, controls: "", page: null };
+  let task = pinnedTask || null;
+  let taskLocked = Boolean(pinnedTask);
+  let coverage = "";
+  let coverageUrl = "";
+  let lastPage = null;
 
   function remember(key, result) {
     cache.set(key, result);
-    if (cache.size > 48) cache.delete(cache.keys().next().value);
+    if (cache.size > 64) cache.delete(cache.keys().next().value);
   }
 
   async function send(payload) {
@@ -79,43 +79,52 @@ function createMcpGuard() {
     return result;
   }
 
-  function prepare(snap, action) {
-    return fitSnapshot({
+  function lockTask(args) {
+    if (pinnedTask) {
+      task = pinnedTask;
+      taskLocked = true;
+      return null;
+    }
+    if (typeof args.task === "string" && args.task.trim()) {
+      if (taskLocked && task && args.task.trim() !== task) {
+        return deny("The session task is locked after the first value.", {
+          decision: null, summary: "Task is locked for this MCP session.", reasons: [],
+        });
+      }
+      if (!taskLocked) {
+        task = args.task.trim().slice(0, 8192);
+        taskLocked = true;
+      }
+    }
+    return null;
+  }
+
+  async function checkChunks(snap, action, htmlOverride) {
+    const chunks = snapshotChunks({
       url: snap.url,
-      html: snap.html || "",
+      html: htmlOverride || snap.html || "",
       action,
       task: task || undefined,
       budget: SNAPSHOT_BUDGET,
     });
-  }
-
-  async function pageCheck(snap) {
-    const payload = prepare(snap);
-    const fingerprint = pageFingerprint(payload.url, payload.html);
-    const controls = fingerprint;
-    if (navigation.url === payload.url && navigation.page && navigation.controls === controls) {
-      return navigation.page;
+    let result = null;
+    for (const chunk of chunks) {
+      result = await send(chunk);
+      if (result.decision !== "ALLOW") return result;
     }
-    // Same URL and the same control names: treat leftover text churn as the
-    // same navigation and reuse the page-level verdict.
-    if (navigation.url === payload.url && navigation.page?.decision === "ALLOW" &&
-        navigation.names === snapshotNames(payload.html)) {
-      return navigation.page;
-    }
-    const result = await send(payload);
-    navigation = { url: payload.url, controls, names: snapshotNames(payload.html), page: result };
+    coverage = coverageText(snap.html || "");
+    coverageUrl = snap.url;
+    lastPage = result;
     return result;
   }
 
-  function snapshotNames(html) {
-    try {
-      return require("./cloud-snapshot").snapshotControls(html).map(item => item.name).sort().join("\n");
-    } catch {
-      return "";
-    }
+  async function pageCheck(snap) {
+    const current = coverageText(snap.html || "");
+    if (coverageUrl === snap.url && lastPage?.decision === "ALLOW" && coveredBy(coverage, current)) return lastPage;
+    return checkChunks(snap);
   }
 
-  async function mapPress(args, session, html) {
+  async function mapPress(args, session) {
     const key = String(args.key || "");
     let info;
     try {
@@ -127,10 +136,8 @@ function createMcpGuard() {
     if (info && info.ok === false) return { skip: true };
     if (!ACTIVATE.test(key)) return { pageOnly: true };
     const target = info?.submit && /^(input|textarea|select)$/.test(info.tag) ? info.submit : info;
-    const name = uniqueName(html, target?.name);
-    if (!name) return { pageOnly: true, unverified: true };
-    const type = info?.submit && target === info.submit ? "submit" : "click";
-    return { action: actionPayload(type, target, html) };
+    if (!target?.focused && !target?.name && !info?.name) return { unresolved: true, target: info };
+    return { target: target || info, type: info?.submit && target === info.submit ? "submit" : "click" };
   }
 
   async function inspect(tool, args, session) {
@@ -141,12 +148,11 @@ function createMcpGuard() {
       });
     }
     if (tool === "open") {
-      task = typeof args.task === "string" && args.task.trim() ? args.task.trim().slice(0, 8192) : null;
-      taskLocked = true;
-      navigation = { url: null, controls: "", page: null };
+      const locked = lockTask(args);
+      if (locked) return locked;
     } else if (args.task !== undefined) {
-      return deny("The session task can be set only on open.", {
-        decision: null, summary: "Task is locked for this session.", reasons: [],
+      return deny("The session task can be set only on the first open.", {
+        decision: null, summary: "Task is locked for this MCP session.", reasons: [],
       });
     }
     let snap;
@@ -163,7 +169,10 @@ function createMcpGuard() {
     }
     try {
       if (hostTrusted(snap.url)) {
-        return { cloud: { decision: "ALLOW", trusted: true, summary: "Host is on the user trusted-sites allowlist. No remote check was sent.", reasons: [] } };
+        coverage = coverageText(snap.html || "");
+        coverageUrl = snap.url;
+        lastPage = { decision: "ALLOW", summary: "trusted", reasons: [] };
+        return { cloud: { decision: "ALLOW", trusted: true, summary: "Host is on the user trusted-sites allowlist. All checks on this host are skipped.", reasons: [] } };
       }
     } catch (error) {
       return deny(failure(error), { decision: null, summary: "The trusted-sites allowlist could not be read.", reasons: [] });
@@ -171,14 +180,7 @@ function createMcpGuard() {
 
     try {
       if (tool === "open") {
-        const payload = prepare(snap, { type: "open" });
-        const result = await send(payload);
-        navigation = {
-          url: payload.url,
-          controls: pageFingerprint(payload.url, payload.html),
-          names: snapshotNames(payload.html),
-          page: result.decision === "ALLOW" ? result : null,
-        };
+        const result = await checkChunks(snap, { type: "open" });
         if (result.decision === "ALLOW") return null;
         return deny(explain(result), publicResult(result));
       }
@@ -188,14 +190,15 @@ function createMcpGuard() {
       if (READ_TOOLS.has(tool)) return null;
 
       if (tool === "press") {
-        const mapped = await mapPress(args, session, prepare(snap).html);
+        const mapped = await mapPress(args, session);
         if (mapped.skip) return null;
-        if (mapped.pageOnly) {
-          return mapped.unverified
-            ? { cloud: publicResult(page, { action_verified: false, summary: page.summary + " The key press was not verified as a named control action." }) }
-            : null;
+        if (mapped.pageOnly) return null;
+        if (mapped.unresolved) {
+          return deny("Cloud check could not verify this key press. The action was not performed.", {
+            decision: null, summary: "Unknown or unnamed press target.", reasons: [],
+          });
         }
-        return actionCheck(snap, mapped.action, page);
+        return actionCheck(snap, mapped.type, mapped.target, page);
       }
 
       if (RISKY_TOOLS.has(tool)) {
@@ -209,13 +212,8 @@ function createMcpGuard() {
           }
           if (!resolved?.ok) return null;
         }
-        const html = prepare(snap).html;
         const type = tool === "fill" ? "fill" : tool === "select" ? "select" : "click";
-        const action = actionPayload(type, resolved, html);
-        if (!action.name) {
-          return { cloud: publicResult(page, { action_verified: false, summary: page.summary + " The specific action was not verified because its control name was missing or not unique in the snapshot." }) };
-        }
-        return actionCheck(snap, action, page);
+        return actionCheck(snap, type, resolved, page);
       }
       return null;
     } catch (error) {
@@ -227,35 +225,63 @@ function createMcpGuard() {
     }
   }
 
-  function redactUrlSafe(url) {
-    try { return require("./cloud-snapshot").redactUrl(url); } catch { return url; }
+  async function actionCheck(snap, type, resolved, page) {
+    const prepared = actionPayload(type, resolved, require("./cloud-snapshot").dropNoise(require("./cloud-snapshot").redactHtml(snap.html || "")));
+    if (!prepared.name) {
+      if (lowRiskFallback(type === "click" ? "click" : type, resolved, snap.url) && page?.decision === "ALLOW") {
+        return { cloud: publicResult(page, {
+          action_verified: false,
+          summary: page.summary + " Only a same-site navigation link used the page-level fallback.",
+        }) };
+      }
+      return deny("Cloud check could not verify this action. The action was not performed.", {
+        decision: null, summary: "The control name was missing or could not be made unique.", reasons: [],
+      });
+    }
+    const result = await checkChunks(snap, prepared.action, prepared.html);
+    if (result.decision === "ALLOW") return null;
+    return deny(explain(result), publicResult(result));
   }
 
-  async function actionCheck(snap, action, page) {
-    const result = await send(prepare(snap, action));
-    if (result.decision === "ALLOW") return null;
-    if (unresolved(result) && page?.decision === "ALLOW") {
-      // The page itself was allowed. Surface that this control was not
-      // verified instead of dead-ending an ordinary page on a name mismatch.
-      return { cloud: publicResult(page, {
-        action_verified: false,
-        summary: page.summary + " The specific action was not verified (action_unresolved).",
-        reasons: [...page.reasons, ...result.reasons],
-      }) };
+  async function after(session) {
+    if (!requested) return null;
+    let snap;
+    try {
+      snap = await session.snapshot();
+    } catch {
+      return null;
     }
-    return deny(explain(result), publicResult(result));
+    if (!snap?.url || !/^https?:\/\//i.test(snap.url)) return null;
+    try {
+      if (hostTrusted(snap.url)) return null;
+    } catch (error) {
+      return deny(failure(error), { decision: null, summary: "The trusted-sites allowlist could not be read.", reasons: [] });
+    }
+    try {
+      const page = await pageCheck(snap);
+      if (page.decision === "ALLOW") return null;
+      return deny(explain(page), publicResult(page));
+    } catch (error) {
+      return deny(failure(error), {
+        decision: null, summary: "The cloud check did not complete.", reasons: [],
+        ...(error?.status ? { status: error.status } : {}),
+        ...(error?.retryAfter ? { retry_after: error.retryAfter } : {}),
+      });
+    }
   }
 
   function reset() {
     cache.clear();
-    task = null;
-    taskLocked = false;
-    navigation = { url: null, controls: "", page: null };
+    coverage = "";
+    coverageUrl = "";
+    lastPage = null;
+    // Task stays locked for the whole MCP process.
   }
 
   return {
     enabled: requested,
     inspect,
+    after,
     reset,
     note: requested
       ? " When cloud checks are enabled, this tool checks the current page first. Only ALLOW proceeds. BLOCK, REVIEW and check failures return isError and do not count as ALLOW."

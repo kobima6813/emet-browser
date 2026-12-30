@@ -2,7 +2,7 @@
 
 const {
   credentialsPath, loadCloudCredentials, writeCredentialsFile, clearCredentialsFile, mcpChecksRequested,
-  trustPath, readTrustFile, writeTrustFile,
+  trustPath, readTrustFile, writeTrustFile, writePinnedTask,
 } = require("./cloud");
 
 const HELP = [
@@ -12,12 +12,14 @@ const HELP = [
   "       emet cloud trust add HOST",
   "       emet cloud trust remove HOST",
   "       emet cloud trust list",
+  "       emet cloud task TEXT",
   "",
   "Store the service URL and API key in a user-only credentials file.",
   "On a terminal the key is typed hidden and accepted with Enter.",
   "Piped stdin is also accepted. The key is never taken from the command line.",
   "MCP checks stay off until this file sets mcp, or EMET_CLOUD_MCP=1.",
-  "Trusted hosts skip remote MCP checks only after you add them here.",
+  "Trusted hosts skip every remote MCP check on that host. Adding one needs an interactive confirmation.",
+  "An agent with shell access could edit the allowlist file.",
 ].join("\n");
 
 function readHidden() {
@@ -88,6 +90,7 @@ async function main(argv) {
         file: credentialsPath(),
         trust: readTrustFile(),
         trust_file: trustPath(),
+        task: creds.task || null,
       }) + "\n");
       return 0;
     }
@@ -105,6 +108,13 @@ async function main(argv) {
       }
       const host = normalizeHost(argv[2]);
       if (sub === "add") {
+        if (!process.stdin.isTTY) throw new Error("cloud trust add needs an interactive confirmation");
+        process.stderr.write("Trusting " + host + " skips ALL cloud checks on that host. Type the hostname to confirm: ");
+        const typed = await new Promise((resolve) => {
+          const rl = require("node:readline").createInterface({ input: process.stdin, output: process.stderr });
+          rl.question("", (answer) => { rl.close(); resolve(String(answer || "").trim().toLowerCase()); });
+        });
+        if (typed !== host) throw new Error("trust add was not confirmed");
         writeTrustFile(hosts.concat(host));
         process.stdout.write("Trusted host added: " + host + "\n");
         return 0;
@@ -115,6 +125,13 @@ async function main(argv) {
         return 0;
       }
       throw new Error(HELP);
+    }
+    if (cmd === "task") {
+      const text = argv.slice(1).join(" ").trim();
+      if (!text) throw new Error("cloud task needs the user's instruction text");
+      const file = writePinnedTask(text);
+      process.stdout.write("Cloud task pinned in " + file + "\n");
+      return 0;
     }
     if (cmd === "enable") {
       let url;

@@ -153,7 +153,7 @@ function readCredentialsFile(file = credentialsPath()) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Cloud credentials file is invalid");
   const url = typeof data.url === "string" ? data.url : "";
   const apiKey = typeof data.apiKey === "string" ? data.apiKey : "";
-  return { url, apiKey, mcp: data.mcp === true, file };
+  return { url, apiKey, mcp: data.mcp === true, task: typeof data.task === "string" ? data.task : "", file };
 }
 
 function envFlag(name) {
@@ -170,13 +170,14 @@ function loadCloudCredentials() {
   const envUrl = process.env.EMET_CLOUD_URL;
   const envKey = process.env.EMET_CLOUD_API_KEY;
   if (envUrl !== undefined || envKey !== undefined) {
-    return { url: envUrl || "", apiKey: envKey || "", mcp: envFlag("EMET_CLOUD_MCP") === true, source: "env" };
+    return { url: envUrl || "", apiKey: envKey || "", mcp: envFlag("EMET_CLOUD_MCP") === true, task: process.env.EMET_CLOUD_TASK || "", source: "env" };
   }
   const file = readCredentialsFile();
-  if (!file) return { url: "", apiKey: "", mcp: envFlag("EMET_CLOUD_MCP") === true, source: "none" };
+  if (!file) return { url: "", apiKey: "", mcp: envFlag("EMET_CLOUD_MCP") === true, task: process.env.EMET_CLOUD_TASK || "", source: "none" };
   return {
     url: file.url, apiKey: file.apiKey,
     mcp: envFlag("EMET_CLOUD_MCP") ?? file.mcp,
+    task: file.task || process.env.EMET_CLOUD_TASK || "",
     source: "file", file: file.file,
   };
 }
@@ -193,12 +194,14 @@ function mcpChecksRequested() {
   }
 }
 
-function writeCredentialsFile({ url, apiKey, mcp = true }, file = credentialsPath()) {
+function writeCredentialsFile({ url, apiKey, mcp = true, task = "" }, file = credentialsPath()) {
   endpoint(url);
   if (!/^[!-~]+$/.test(apiKey)) throw new TypeError("Invalid cloud API key format");
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const tmp = file + ".tmp";
-  fs.writeFileSync(tmp, JSON.stringify({ url, apiKey, mcp: Boolean(mcp) }, null, 2) + "\n", { mode: 0o600 });
+  const body = { url, apiKey, mcp: Boolean(mcp) };
+  if (task) body.task = String(task).slice(0, 8192);
+  fs.writeFileSync(tmp, JSON.stringify(body, null, 2) + "\n", { mode: 0o600 });
   fs.renameSync(tmp, file);
   try { fs.chmodSync(file, 0o600); } catch { /* Windows cannot express POSIX modes */ }
   return file;
@@ -206,6 +209,12 @@ function writeCredentialsFile({ url, apiKey, mcp = true }, file = credentialsPat
 
 function clearCredentialsFile(file = credentialsPath()) {
   fs.rmSync(file, { force: true });
+}
+
+function writePinnedTask(task, file = credentialsPath()) {
+  const current = readCredentialsFile(file);
+  if (!current?.url || !current?.apiKey) throw new Error("Pin a task after cloud enable");
+  return writeCredentialsFile({ url: current.url, apiKey: current.apiKey, mcp: current.mcp, task }, file);
 }
 
 /**
@@ -247,5 +256,5 @@ function createCloudClient({
 module.exports = {
   REQUEST_LIMIT, CloudCheckError, createCloudClient, encode, loadCloudCredentials,
   mcpChecksRequested, credentialsPath, readCredentialsFile, writeCredentialsFile, clearCredentialsFile,
-  trustPath, readTrustFile, writeTrustFile, hostTrusted,
+  trustPath, readTrustFile, writeTrustFile, hostTrusted, writePinnedTask,
 };

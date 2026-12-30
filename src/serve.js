@@ -230,7 +230,7 @@ function createHandlers(args = {}) {
       enumerable: false,
       value: async (target) => {
         if (!engine) throw new Error("no session: call open first");
-        return engine.call("resolve", target, { strict: true });
+        return engine.call("cloudTargetInfo", target);
       },
     },
     pressInfo: {

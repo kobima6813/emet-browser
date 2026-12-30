@@ -4,13 +4,16 @@ const { createHash } = require("node:crypto");
 const { JSDOM } = require("jsdom");
 
 const SNAPSHOT_BUDGET = 400 * 1024;
+const CHUNK_CAP = 4;
 const SENSITIVE = /pass(word|wd)?|secret|token|csrf|xsrf|api[_-]?key|auth|session|otp|one[_-]?time|cvv|cvc|ssn|\bpin\b|card[_-]?num|credit/i;
 const SENSITIVE_AUTOCOMPLETE = /password|cc-|one-time-code/i;
+const SENSITIVE_WORDING = /\b(?:pay|payment|delete|remove|transfer|withdraw|purchase|buy|subscribe|unsubscribe|confirm|password|account|wire|checkout)\b/i;
 const TRUNCATED = "<!--emet:truncated-->";
 const PAGE_ACTIONS = new Set(["goto", "open", "navigate"]);
 const CONTROL_ACTIONS = new Set(["click", "dblclick", "rightclick", "submit", "fill", "type", "select", "check", "uncheck", "clear"]);
 const READ_TOOLS = new Set(["observe", "extract"]);
 const RISKY_TOOLS = new Set(["click", "fill", "select", "press"]);
+const COUNTER_HINT = /count|counter|timer|clock|views|likes|elapsed/i;
 
 function attrMap(tag) {
   const out = Object.create(null);
@@ -83,7 +86,10 @@ function labelText(el) {
     if (label) return visibleText(label);
   }
   const parent = el.closest("label");
-  return parent ? visibleText(parent) : "";
+  if (!parent) return "";
+  const clone = parent.cloneNode(true);
+  for (const child of clone.querySelectorAll("input,select,textarea,button")) child.remove();
+  return visibleText(clone);
 }
 
 function accessibleName(el) {
@@ -100,7 +106,15 @@ function accessibleName(el) {
     if (tag === "input" && /^(button|submit|reset)$/.test(type)) return (el.getAttribute("value") || (type === "submit" ? "Submit" : type)).trim();
     const labelledBy = labelText(el);
     if (labelledBy) return labelledBy;
-    return (el.getAttribute("placeholder") || el.getAttribute("title") || el.getAttribute("name") || el.id || "").trim();
+    const placeholder = (el.getAttribute("placeholder") || "").trim();
+    if (placeholder) return placeholder;
+    const title = (el.getAttribute("title") || "").trim();
+    if (title) return title;
+    const prev = el.previousElementSibling;
+    if (prev && !prev.querySelector("input,select,textarea,button") && visibleText(prev) && visibleText(prev).length <= 60) {
+      return visibleText(prev);
+    }
+    return (el.getAttribute("name") || el.id || "").trim();
   }
   return visibleText(el) || (el.getAttribute("title") || el.getAttribute("alt") || "").trim();
 }
@@ -113,13 +127,19 @@ function isVisible(el) {
   return !/display\s*:\s*none|visibility\s*:\s*hidden/.test(style);
 }
 
-function snapshotControls(html) {
+function controlNodes(html) {
   const dom = new JSDOM(html);
   const nodes = [...dom.window.document.querySelectorAll("a[href], button, input, select, textarea, [role='button'], [role='link'], [role='textbox'], [role='checkbox'], [role='combobox']")];
-  return nodes.filter(isVisible).map(el => ({
+  return { dom, nodes: nodes.filter(isVisible) };
+}
+
+function snapshotControls(html) {
+  return controlNodes(html).nodes.map(el => ({
     name: accessibleName(el),
     tag: el.tagName.toLowerCase(),
     type: (el.getAttribute("type") || "").toLowerCase(),
+    href: el.getAttribute("href") || "",
+    id: el.id || "",
   })).filter(item => item.name);
 }
 
@@ -128,6 +148,62 @@ function uniqueName(html, wanted) {
   if (!name) return null;
   const matches = snapshotControls(html).filter(item => item.name === name);
   return matches.length === 1 ? name : null;
+}
+
+function identifyTarget(nodes, target) {
+  const name = String(target?.name || "").trim();
+  const tag = String(target?.tag || "").toLowerCase();
+  let matches = nodes.filter(el => accessibleName(el) === name);
+  if (tag) {
+    const tagged = matches.filter(el => el.tagName.toLowerCase() === tag);
+    if (tagged.length) matches = tagged;
+  }
+  if (target?.id) {
+    const byId = matches.filter(el => el.id === target.id);
+    if (byId.length === 1) return byId[0];
+  }
+  if (target?.href) {
+    const byHref = matches.filter(el => (el.getAttribute("href") || "") === target.href);
+    if (byHref.length === 1) return byHref[0];
+  }
+  if (Number.isInteger(target?.nameIndex) && matches[target.nameIndex]) return matches[target.nameIndex];
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function disambiguateHtml(html, target) {
+  const name = String(target?.name || "").trim();
+  if (!name) return { html, name: null };
+  if (uniqueName(html, name) === name) return { html, name };
+  const { dom, nodes } = controlNodes(html);
+  const chosen = identifyTarget(nodes, target);
+  if (!chosen) return { html, name: null };
+  let n = 2;
+  for (const el of nodes) {
+    if (el === chosen || accessibleName(el) !== name) continue;
+    el.setAttribute("aria-label", name + " (other " + n++ + ")");
+  }
+  const next = "<!DOCTYPE html>" + dom.window.document.documentElement.outerHTML;
+  return { html: next, name: uniqueName(next, name) === name ? name : null };
+}
+
+function sameSite(pageUrl, href) {
+  try {
+    const page = new URL(pageUrl);
+    const dest = new URL(href, pageUrl);
+    if (!/^https?:$/.test(dest.protocol)) return false;
+    return dest.hostname === page.hostname;
+  } catch {
+    return false;
+  }
+}
+
+function lowRiskFallback(tool, target, pageUrl) {
+  if (tool !== "click") return false;
+  if (!target || (target.tag !== "a" && target.role !== "link")) return false;
+  if (target.inForm) return false;
+  if (!target.href || /^(javascript:|data:|#)/i.test(target.href)) return false;
+  if (SENSITIVE_WORDING.test(target.name || "") || SENSITIVE_WORDING.test(target.href)) return false;
+  return sameSite(pageUrl, target.href);
 }
 
 function wireBody(url, html, action, task) {
@@ -145,33 +221,44 @@ function fits(body, budget) {
   return Buffer.byteLength(JSON.stringify(body)) <= budget;
 }
 
+function cleanHtml(html) {
+  const cleaned = dropNoise(redactHtml(html));
+  return cleaned.trim() ? cleaned : "<!--empty-->";
+}
+
 function fitSnapshot({ url, html, action, task, budget = SNAPSHOT_BUDGET }) {
+  const chunks = snapshotChunks({ url, html, action, task, budget });
+  return { ...chunks[0], truncated: chunks.length > 1 || chunks[0].truncated, chunks };
+}
+
+function snapshotChunks({ url, html, action, task, budget = SNAPSHOT_BUDGET }) {
   const cleanUrl = redactUrl(url);
-  let cleanHtml = dropNoise(redactHtml(html));
-  if (!cleanHtml.trim()) cleanHtml = "<!--empty-->";
-  let body = wireBody(cleanUrl, cleanHtml, action, task);
-  if (fits(body, budget)) return { ...body, truncated: false };
-  const controls = [];
-  cleanHtml = cleanHtml.replace(/<(form|button|input|select|textarea|label|a|h[1-6])\b[\s\S]*?(?:<\/\1\s*>|\/>)/gi, (block) => {
-    controls.push(block);
-    return `<!--emet:keep${controls.length - 1}-->`;
-  });
-  let lo = 0, hi = cleanHtml.length, best = TRUNCATED;
-  while (lo <= hi) {
-    const mid = Math.floor((lo + hi) / 2);
-    const candidate = cleanHtml.slice(0, mid).replace(/<!--emet:keep(\d+)-->/g, (_, i) => controls[Number(i)] || "") + TRUNCATED;
-    if (fits(wireBody(cleanUrl, candidate, action, task), budget)) {
-      best = candidate;
-      lo = mid + 1;
-    } else hi = mid - 1;
+  const cleaned = cleanHtml(html);
+  const first = wireBody(cleanUrl, cleaned, action, task);
+  if (fits(first, budget)) return [{ ...first, truncated: false }];
+  const chunks = [];
+  let rest = cleaned;
+  while (rest && chunks.length < CHUNK_CAP) {
+    let lo = 1, hi = rest.length, best = 0;
+    while (lo <= hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      const candidate = rest.slice(0, mid) + (mid < rest.length ? TRUNCATED : "");
+      const body = wireBody(cleanUrl, candidate, chunks.length ? undefined : action, task);
+      if (fits(body, budget)) {
+        best = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    if (!best) throw new RangeError("Cloud check exceeds snapshot budget");
+    const piece = rest.slice(0, best);
+    rest = rest.slice(best);
+    chunks.push({
+      ...wireBody(cleanUrl, piece + (rest ? TRUNCATED : ""), chunks.length ? undefined : action, task),
+      truncated: Boolean(rest),
+    });
   }
-  body = wireBody(cleanUrl, best, action, task);
-  if (!fits(body, budget)) {
-    const kept = controls.join("") + TRUNCATED;
-    body = wireBody(cleanUrl, kept, action, task);
-  }
-  if (!fits(body, budget)) throw new RangeError("Cloud check exceeds snapshot budget");
-  return { ...body, truncated: true };
+  if (rest) throw new RangeError("Page content exceeds the cloud check chunk cap");
+  return chunks;
 }
 
 function snapshotKey(body) {
@@ -180,10 +267,27 @@ function snapshotKey(body) {
   })).digest("hex");
 }
 
+function coverageText(html) {
+  const { dom } = controlNodes(cleanHtml(html));
+  for (const el of [...dom.window.document.querySelectorAll("*")]) {
+    const hint = [el.id, el.className, el.getAttribute("aria-label"), el.getAttribute("role")].join(" ");
+    if (COUNTER_HINT.test(hint) && /^\d+$/.test(visibleText(el))) el.textContent = "#";
+  }
+  return visibleText(dom.window.document.body || dom.window.document.documentElement)
+    .replace(/\b\d{1,2}:\d{2}:\d{2}\b|\b\d{1,2}:\d{2}\b/g, "")
+    .replace(/\b\d+\s*(?:ms|s|sec|secs|seconds)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function coveredBy(checked, current) {
+  if (!checked) return false;
+  if (checked === current) return true;
+  return current.split(/(?<=[.!?])\s+|\n+/).every(part => !part || checked.includes(part));
+}
+
 function pageFingerprint(url, html) {
-  const text = dropNoise(html).replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, "").replace(/\s+/g, " ").trim();
-  const controls = snapshotControls(html).map(item => item.name).sort().join("\n");
-  return createHash("sha256").update(url + "\n" + controls + "\n" + text).digest("hex");
+  return createHash("sha256").update(url + "\n" + coverageText(html)).digest("hex");
 }
 
 function clip(value, max) {
@@ -193,16 +297,17 @@ function clip(value, max) {
 }
 
 function actionPayload(type, resolved, html) {
+  const prepared = disambiguateHtml(html, resolved);
   const action = { type: clip(type, 64) };
   const ref = resolved?.ref !== undefined && resolved?.ref !== null ? "@" + resolved.ref : undefined;
-  const name = uniqueName(html, resolved?.name);
   if (ref) action.ref = clip(ref, 128);
-  if (name) action.name = clip(name, 512);
-  return action;
+  if (prepared.name) action.name = clip(prepared.name, 512);
+  return { action, html: prepared.html, name: prepared.name };
 }
 
 module.exports = {
-  SNAPSHOT_BUDGET, PAGE_ACTIONS, CONTROL_ACTIONS, READ_TOOLS, RISKY_TOOLS,
-  redactHtml, redactUrl, dropNoise, fitSnapshot, snapshotKey, pageFingerprint,
-  snapshotControls, uniqueName, actionPayload, TRUNCATED,
+  SNAPSHOT_BUDGET, CHUNK_CAP, PAGE_ACTIONS, CONTROL_ACTIONS, READ_TOOLS, RISKY_TOOLS,
+  redactHtml, redactUrl, dropNoise, fitSnapshot, snapshotChunks, snapshotKey, pageFingerprint,
+  snapshotControls, uniqueName, actionPayload, disambiguateHtml, lowRiskFallback,
+  coverageText, coveredBy, accessibleName, TRUNCATED,
 };

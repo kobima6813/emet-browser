@@ -28,7 +28,7 @@ const tool = (name, description, properties = {}, required = [], annotations) =>
   ...(annotations ? { annotations } : {}),
 });
 const openTool = tool("open", "Replace the current session, open an HTTP(S) URL, and wait for navigation to settle. Returns a verified step and a page map with @ control references. Call open before other tools. persist_check false disables save verification for the session. Failed navigation returns isError with step.status and step.code.", { url, engine, map, persist_check }, ["url"], write);
-const cloudOpen = tool("open", "Replace the current session, open an HTTP(S) URL, and wait for navigation to settle. Returns a verified step and a page map with @ control references. Call open before other tools. persist_check false disables save verification for the session. Optional task is the user's trusted instruction for cloud checks and is locked until the next open. Failed navigation returns isError with step.status and step.code.", { url, engine, map, persist_check, task: string("User's trusted instruction for this session's cloud checks.") }, ["url"], write);
+const cloudOpen = tool("open", "Replace the current session, open an HTTP(S) URL, and wait for navigation to settle. Returns a verified step and a page map with @ control references. Call open before other tools. persist_check false disables save verification for the session. Optional task is the user's trusted instruction for cloud checks. The first task value is locked for the whole MCP session. Failed navigation returns isError with step.status and step.code.", { url, engine, map, persist_check, task: string("User's trusted instruction for this MCP session's cloud checks.") }, ["url"], write);
 const tools = [
   openTool,
   tool("observe", "Read the current URL, title, page state, and map. The map lists @ references for click, fill, select, and press. Call observe after open and after page changes so references stay current. map interactive returns actionable controls only. Use diff to re-read the last action result.", { map }, [], read),
@@ -77,17 +77,24 @@ function createBrowser(defaults, guard) {
   function attach(result, note) {
     return note?.cloud ? { ...result, cloud: note.cloud } : result;
   }
+  async function recheck(result) {
+    if (!guard?.enabled) return result;
+    const verdict = await guard.after(session);
+    if (!verdict) return result;
+    last = null;
+    return { error: verdict.error, cloud: verdict.cloud };
+  }
   async function perform(name, args) {
     switch (name) {
       case "observe": {
         const note = await blocked(name, args);
         if (note?.stop) return note.stop;
-        return attach(await session.observe({ ...args, sizes: false }), note);
+        return recheck(attach(await session.observe({ ...args, sizes: false }), note));
       }
       case "extract": {
         const note = await blocked(name, args);
         if (note?.stop) return note.stop;
-        return attach((await session.extract({ match: args })).match, note);
+        return recheck(attach((await session.extract({ match: args })).match, note));
       }
       case "diff":
         if (!last) throw new Error("No prior step. Call open first.");
@@ -113,12 +120,14 @@ function createBrowser(defaults, guard) {
           const { i, action, status, verified } = result.step;
           return { ...note.stop, step: { i, action, status, verified } };
         }
-        result = attach(result, note);
+        result = await recheck(attach(result, note));
+        if (result.error) return result;
       }
     } else {
       const note = await blocked(name, args);
       if (note?.stop) return note.stop;
-      result = attach(await session.step({ action: name, ...args, strict: true }), note);
+      result = await recheck(attach(await session.step({ action: name, ...args, strict: true }), note));
+      if (result.error) return result;
     }
     const { i, action, status, verified, code, persisted, persistence_note, suspected_loss, diff } = result.step;
     last = { i, action, status, verified, code, persisted, persistence_note, suspected_loss, diff };

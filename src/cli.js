@@ -114,6 +114,7 @@ const HELP = `emet — local browser automation with action verification
   emet cloud enable --url URL       save the API key to a user-only credentials file (hidden prompt or stdin)
   emet cloud status | disable       show whether checks are configured, or remove the saved credentials
   emet cloud trust add|remove|list  manage the user trusted-sites allowlist used by MCP checks
+  emet cloud task TEXT              pin the user's trusted instruction for MCP checks
   emet open <url>                   load one page and print its agent map
        --json | --text | --html       full JSON / plain page text / rendered HTML instead of the map
        --interactive                  only actionable elements
