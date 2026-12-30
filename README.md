@@ -13,6 +13,7 @@
 
 **[Setup](#5-second-setup)** · **[Lie Test](#run-the-10-second-lie-test-yourself)** · **[20 Traps](#silent-failure-benchmark-20-traps-we-built)** · **[Benchmark](#miniwob-benchmark)** · **[Why switch](#why-developers-switch)** · **[emet-cloud](#emet-cloud-optional)**
 
+<a href="https://www.tensorblock.co/mcp/servers/github-kobima6813-emet-browser-5104274f"><img src="https://mcp-index.tensorblock.co/v1/servers/github-kobima6813-emet-browser-5104274f/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
 </div>
 
 ## Your agent clicked Save. Nothing was saved. Its browser said it worked.
