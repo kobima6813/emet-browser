@@ -4552,6 +4552,24 @@ function install(window, cfg) {
     serializeForLayout: (id) => (beginPass(), serializeForLayout(id)),
     hasText, sizes, outerHTML, pageText: () => (beginPass(), blockText()),
     describe: (id) => (beginPass(), element(id) ? describe(element(id)) : null),
+    cloudPressInfo(target) {
+      beginPass();
+      let resolved = null;
+      if (target !== undefined && target !== null && target !== "") {
+        resolved = resolveNow(target, { strict: true });
+        if (!resolved.ok) return resolved;
+      }
+      const el = resolved ? element(resolved.ref) : document.activeElement;
+      if (!el || el === document.body || el === document.documentElement) return { ok: true, focused: false };
+      const info = describe(el);
+      const form = el.form || (tagOf(el) === "form" ? el : null);
+      let submit = null;
+      if (form) {
+        const btn = form.querySelector("button:not([type=button]):not([type=reset]), input[type=submit], input[type=image], button[type=submit]");
+        if (btn) submit = describe(btn);
+      }
+      return { ok: true, focused: true, ...info, type: attr(el, "type") || "", submit };
+    },
     rawValue: (id) => {
       const el = element(id);
       if (!el) return null;

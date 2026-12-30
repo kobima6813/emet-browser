@@ -6,6 +6,8 @@
 - Check the current page before MCP tools act or return page data. ALLOW proceeds. BLOCK, REVIEW and service failures stop the tool and are not treated as ALLOW.
 - Redact password, hidden and similar field values, avoid re-checking an unchanged snapshot, and truncate pages that would exceed 1 MiB.
 - Keep the API key out of page processes, child browsers, logs, tool output and scenario interpolation.
+- Match the live check contract: page-only reads, supported control actions, unique snapshot names, press mapped to click or submit, and a page-level fallback when a control cannot be resolved.
+- Cache page-level verdicts per navigation, keep snapshots near 400 KB, accept a session task on `open`, and add a user-only trusted-sites allowlist.
 
 ## 1.0.3
 

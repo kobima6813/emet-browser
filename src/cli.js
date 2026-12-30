@@ -109,9 +109,11 @@ const HELP = `emet — local browser automation with action verification
   emet workflow list | show NAME | delete NAME      (--dir DIR or EMET_WORKFLOWS sets the storage location)
   emet check <url> --html FILE [--task TEXT]       send HTML to the configured service (- reads stdin)
        Set EMET_CLOUD_URL and EMET_CLOUD_API_KEY, or run emet cloud enable. A disabled check returns null.
+       npx emet-browser cloud enable --url URL   reads the key from a hidden prompt or stdin.
        Exit 0 for ALLOW or disabled, 1 for REVIEW or BLOCK, 2 for usage errors, 3 for service errors.
-  emet cloud enable --url URL       save the API key from stdin to a user-only credentials file
+  emet cloud enable --url URL       save the API key to a user-only credentials file (hidden prompt or stdin)
   emet cloud status | disable       show whether checks are configured, or remove the saved credentials
+  emet cloud trust add|remove|list  manage the user trusted-sites allowlist used by MCP checks
   emet open <url>                   load one page and print its agent map
        --json | --text | --html       full JSON / plain page text / rendered HTML instead of the map
        --interactive                  only actionable elements

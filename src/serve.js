@@ -233,6 +233,13 @@ function createHandlers(args = {}) {
         return engine.call("resolve", target, { strict: true });
       },
     },
+    pressInfo: {
+      enumerable: false,
+      value: async (target) => {
+        if (!engine) throw new Error("no session: call open first");
+        return engine.call("cloudPressInfo", target);
+      },
+    },
   });
   return handlers;
 }

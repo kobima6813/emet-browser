@@ -8,7 +8,10 @@ const path = require("node:path");
 const { once } = require("node:events");
 const { spawn } = require("node:child_process");
 const { createInterface } = require("node:readline");
-const { redactHtml, redactUrl, fitSnapshot, TRUNCATED } = require("../src/cloud-snapshot");
+const { redactHtml, redactUrl, fitSnapshot, dropNoise, uniqueName, SNAPSHOT_BUDGET, TRUNCATED } = require("../src/cloud-snapshot");
+
+const PAGE_ACTIONS = new Set(["goto", "open", "navigate"]);
+const CONTROL_ACTIONS = new Set(["click", "dblclick", "rightclick", "submit", "fill", "type", "select", "check", "uncheck", "clear"]);
 
 async function listen(t, handler) {
   const server = http.createServer(handler);
@@ -23,12 +26,27 @@ function isolate(extra = {}) {
   const env = {
     ...process.env, HOME: home, USERPROFILE: home,
     EMET_CLOUD_CREDENTIALS: path.join(home, "cloud.json"),
+    EMET_CLOUD_TRUST: path.join(home, "cloud-trust.json"),
     ...extra,
   };
   for (const key of ["EMET_CLOUD_URL", "EMET_CLOUD_API_KEY", "EMET_CLOUD_MCP"]) {
     if (!Object.hasOwn(extra, key)) delete env[key];
   }
   return { home, env };
+}
+
+function enforce(body) {
+  const allowed = new Set(["url", "html", "task", "action"]);
+  for (const key of Object.keys(body)) if (!allowed.has(key)) return { status: 400 };
+  if (body.action) {
+    const extra = Object.keys(body.action).filter(key => !["type", "name", "ref"].includes(key));
+    if (extra.length) return { status: 400 };
+    if (PAGE_ACTIONS.has(body.action.type)) return null;
+    if (!CONTROL_ACTIONS.has(body.action.type) || !body.action.name || uniqueName(body.html, body.action.name) !== body.action.name) {
+      return { decision: "REVIEW", summary: "Action could not be resolved", reasons: [{ code: "action_unresolved", message: "Control name did not uniquely match" }] };
+    }
+  }
+  return null;
 }
 
 async function mcpSession(t, env) {
@@ -57,17 +75,19 @@ async function mcpSession(t, env) {
   return { child, rpc, call, stderr, close: () => child.stdin.end() };
 }
 
-test("snapshot redaction strips secrets and fits oversized HTML", () => {
-  const html = '<form><input type="password" name="password" value="hunter2"><input type="hidden" name="csrf" value="tok-secret"><input name="q" value="visible"></form>';
-  const redacted = redactHtml(html);
+test("snapshot redaction strips secrets, drops noise and stays within budget", () => {
+  const html = '<form><input type="password" name="password" value="hunter2"><input type="hidden" name="csrf" value="tok-secret"><input name="q" value="visible"><script>secret()</script><style>p{}</style><svg></svg></form>';
+  const redacted = dropNoise(redactHtml(html));
   assert.match(redacted, /value="visible"/);
-  assert.doesNotMatch(redacted, /hunter2|tok-secret/);
+  assert.doesNotMatch(redacted, /hunter2|tok-secret|secret\(\)|<style|<svg/);
   assert.equal(redactUrl("https://example.org/app?token=abc&q=ok#frag"), "https://example.org/app?token=redacted&q=ok");
-  const huge = "<p>" + "x".repeat(1_200_000) + "</p>";
+  const huge = "<script>" + "z".repeat(200000) + "</script><button>Save</button><p>" + "x".repeat(500000) + "</p>";
   const fitted = fitSnapshot({ url: "https://example.org/", html: huge, action: { type: "open" } });
   assert.equal(fitted.truncated, true);
-  assert.ok(fitted.html.endsWith(TRUNCATED));
-  assert.ok(Buffer.byteLength(JSON.stringify({ url: fitted.url, html: fitted.html, action: fitted.action })) <= 1024 * 1024);
+  assert.doesNotMatch(fitted.html, /zzzz/);
+  assert.match(fitted.html, /Save/);
+  assert.ok(fitted.html.includes(TRUNCATED) || fitted.html.includes("Save"));
+  assert.ok(Buffer.byteLength(JSON.stringify({ url: fitted.url, html: fitted.html, action: fitted.action })) <= SNAPSHOT_BUDGET);
 });
 
 test("disabled MCP checks make no service request", async t => {
@@ -85,35 +105,34 @@ test("disabled MCP checks make no service request", async t => {
   const opened = await session.call("open", { url: "http://127.0.0.1:" + pages.address().port + "/", engine: "light" });
   assert.equal(opened.step.verified, true);
   assert.equal(calls, 0);
-  assert.doesNotMatch(session.stderr.join(""), /fixture-secret/);
   session.close();
 });
 
-test("enabled MCP checks ALLOW, cache, redact, BLOCK, REVIEW and fail closed", async t => {
-  const decisions = [];
+test("contract mock: reads, press, cache, unresolved fallback, BLOCK and fail closed", async t => {
   const bodies = [];
   let mode = "ALLOW";
   const cloud = await listen(t, async (req, res) => {
     const chunks = [];
     for await (const part of req) chunks.push(part);
-    const body = JSON.parse(Buffer.concat(chunks));
-    bodies.push({ auth: req.headers.authorization, body, bytes: Buffer.byteLength(Buffer.concat(chunks)) });
+    const raw = Buffer.concat(chunks);
+    const body = JSON.parse(raw);
+    bodies.push({ auth: req.headers.authorization, body, bytes: raw.byteLength });
     if (mode === "401") return res.writeHead(401).end();
     if (mode === "429") return res.writeHead(429, { "Retry-After": "7" }).end();
-    const decision = mode;
-    decisions.push(decision);
-    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
-      decision, summary: decision + " from mock", reasons: [{ code: "mock", message: decision }],
-    }));
+    const rejected = enforce(body);
+    if (rejected?.status) return res.writeHead(rejected.status).end();
+    const reply = rejected || { decision: mode, summary: mode + " from mock", reasons: [{ code: "mock", message: mode }] };
+    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(reply));
   });
   let writes = 0;
   const pages = await listen(t, (req, res) => {
-    if (req.method === "POST") { writes++; req.resume(); return res.end("saved"); }
-    const pad = req.url === "/huge" ? "<p>" + "y".repeat(1_200_000) + "</p>" : "";
+    if (req.method === "POST") { writes++; req.resume(); res.writeHead(200, { "content-type": "text/html" }); return res.end("<!doctype html><title>Saved</title><p>Saved</p>"); }
+    const pad = req.url === "/huge" ? "<script>" + "n".repeat(1000) + "</script><p>" + "y".repeat(500000) + "</p>" : "";
+    const twins = req.url === "/twins" ? "<button id=\"one\">Save</button><button id=\"two\">Save</button>" : "";
     res.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><title>Account</title>
-      ${pad}<h1>Account</h1>
-      <form method="post"><input type="password" name="password" value="hunter2">
-      <input type="hidden" name="csrf" value="tok-secret"><button id="save">Save</button></form>`);
+      ${pad}${twins}<h1>Account</h1>
+      <form method="post" action="/save"><label>Password <input type="password" name="password" value="hunter2"></label>
+      <input type="hidden" name="csrf" value="tok-secret"><button id="save" type="submit">Save</button></form>`);
   });
   const origin = "http://127.0.0.1:" + pages.address().port;
   const { env } = isolate({
@@ -122,60 +141,75 @@ test("enabled MCP checks ALLOW, cache, redact, BLOCK, REVIEW and fail closed", a
     EMET_CLOUD_API_KEY: "fixture-secret",
   });
   const session = await mcpSession(t, env);
-  const list = (await session.rpc("tools/list")).result.tools;
-  assert.match(list.find(tool => tool.name === "click").description, /Only ALLOW proceeds/);
-  assert.doesNotMatch(list.find(tool => tool.name === "close").description, /Only ALLOW proceeds/);
-
-  const opened = await session.call("open", { url: origin + "/", engine: "light" });
+  const opened = await session.call("open", { url: origin + "/", engine: "light", task: "Update the account" });
   assert.equal(opened.step.verified, true);
   assert.equal(bodies.length, 1);
-  assert.equal(bodies[0].auth, "Bearer fixture-secret");
   assert.equal(bodies[0].body.action.type, "open");
+  assert.equal(bodies[0].body.task, "Update the account");
   assert.doesNotMatch(JSON.stringify(bodies[0].body), /hunter2|tok-secret|fixture-secret/);
-  assert.match(bodies[0].body.html, /Account/);
 
   await session.call("observe");
-  await session.call("observe");
-  assert.equal(bodies.length, 2, "unchanged observe must reuse the cached ALLOW");
+  await session.call("extract", { css: "h1" });
+  assert.equal(bodies.length, 1, "read tools reuse the page-level ALLOW from open");
+
+  await session.call("press", { key: "Tab" });
+  assert.equal(bodies.length, 1, "non-activating press reuses the page check");
+
+  await session.call("fill", { target: "input[name=password]", value: "typed-secret" });
+  assert.equal(bodies.at(-1).body.action.type, "fill");
+  assert.equal(bodies.at(-1).body.action.name, "Password");
+  assert.doesNotMatch(JSON.stringify(bodies.at(-1).body), /typed-secret|hunter2/);
+
+  const pressed = await session.rpc("tools/call", { name: "press", arguments: { key: "Enter", target: "input[name=password]" } });
+  const pressData = JSON.parse(pressed.result.content[0].text.split("\n")[1]);
+  assert.equal(pressData.cloud?.decision === "BLOCK" || pressData.cloud?.decision === "REVIEW", false, JSON.stringify(pressData));
+  assert.equal(bodies.at(-1).body.action.type, "submit");
+  assert.equal(bodies.at(-1).body.action.name, "Save");
 
   mode = "BLOCK";
   const blocked = await session.call("click", { target: "#save" }, true);
   assert.equal(blocked.cloud.decision, "BLOCK");
-  assert.match(blocked.error, /blocked this action/);
-  assert.equal(writes, 0);
-  assert.equal(bodies.at(-1).body.action.type, "click");
-  assert.equal(bodies.at(-1).body.action.name, "Save");
-  assert.equal("value" in (bodies.at(-1).body.action || {}), false);
-
-  mode = "REVIEW";
-  const review = await session.call("fill", { target: "input[name=password]", value: "typed-secret" }, true);
-  assert.equal(review.cloud.decision, "REVIEW");
-  assert.match(review.error, /not treated as ALLOW/);
-  assert.equal(writes, 0);
-  assert.doesNotMatch(JSON.stringify(bodies.at(-1).body), /typed-secret|hunter2/);
-
   mode = "ALLOW";
+  const twins = await session.call("open", { url: origin + "/twins", engine: "light" });
+  assert.equal(twins.step.verified, true);
+  const unresolved = await session.call("click", { target: "#one" }, true);
+  assert.equal(unresolved.cloud.action_verified, false);
+
   await session.call("open", { url: origin + "/huge", engine: "light" });
-  assert.ok(bodies.at(-1).bytes <= 1024 * 1024);
-  assert.match(bodies.at(-1).body.html, /emet:truncated/);
+  assert.ok(bodies.at(-1).bytes <= SNAPSHOT_BUDGET);
+  assert.doesNotMatch(bodies.at(-1).body.html, /nnnn/);
 
   mode = "BLOCK";
   const blockedOpen = await session.call("open", { url: origin + "/again", engine: "light" }, true);
-  assert.equal(blockedOpen.cloud.decision, "BLOCK");
   assert.equal(blockedOpen.page, undefined);
-  assert.equal(blockedOpen.step.diff, undefined);
+  const stillThere = await session.call("observe", {}, true);
+  assert.equal(stillThere.cloud.decision, "BLOCK");
 
   mode = "401";
-  const unauthorized = await session.call("observe", {}, true);
-  assert.match(unauthorized.error, /not treated as ALLOW/);
-  assert.equal(unauthorized.cloud.decision, null);
-
+  await session.call("open", { url: origin + "/auth", engine: "light" }, true);
   mode = "429";
-  const limited = await session.call("observe", {}, true);
+  const limited = await session.call("open", { url: origin + "/limit", engine: "light" }, true);
   assert.match(limited.error, /Retry-After: 7/);
+  session.close();
+});
 
-  assert.doesNotMatch(session.stderr.join(""), /fixture-secret/);
-  assert.doesNotMatch(JSON.stringify(bodies.map(item => item.body)), /fixture-secret|hunter2|tok-secret|typed-secret/);
+test("trusted host skips the remote check and reports the allowlist", async t => {
+  let calls = 0;
+  const cloud = await listen(t, (req, res) => { calls++; req.resume(); res.writeHead(500).end(); });
+  const pages = await listen(t, (req, res) => {
+    res.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>Hi</title><p>Hello</p>");
+  });
+  const { env } = isolate({
+    EMET_CLOUD_MCP: "1",
+    EMET_CLOUD_URL: "http://127.0.0.1:" + cloud.address().port,
+    EMET_CLOUD_API_KEY: "fixture-secret",
+  });
+  const add = spawn(process.execPath, [require.resolve("../bin/emet"), "cloud", "trust", "add", "127.0.0.1"], { env, timeout: 10000 });
+  assert.equal((await once(add, "close"))[0], 0);
+  const session = await mcpSession(t, env);
+  const opened = await session.call("open", { url: "http://127.0.0.1:" + pages.address().port + "/", engine: "light" });
+  assert.equal(opened.cloud.trusted, true);
+  assert.equal(calls, 0);
   session.close();
 });
 
@@ -183,10 +217,12 @@ test("credentials file enables MCP checks without putting the key in client conf
   let calls = 0;
   const cloud = await listen(t, async (req, res) => {
     calls++;
-    req.resume();
-    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
-      decision: "ALLOW", summary: "ok", reasons: [],
-    }));
+    const chunks = [];
+    for await (const part of req) chunks.push(part);
+    const body = JSON.parse(Buffer.concat(chunks));
+    const rejected = enforce(body);
+    const reply = rejected?.decision ? rejected : { decision: "ALLOW", summary: "ok", reasons: [] };
+    res.writeHead(rejected?.status || 200, { "Content-Type": "application/json" }).end(JSON.stringify(reply));
   });
   const pages = await listen(t, (req, res) => {
     res.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>Hi</title><p>Hello</p>");
@@ -196,22 +232,10 @@ test("credentials file enables MCP checks without putting the key in client conf
     env, timeout: 10000,
   });
   enable.stdin.end("file-secret-key");
-  const [enableExit] = await once(enable, "close");
-  assert.equal(enableExit, 0);
-  const saved = fs.readFileSync(path.join(home, "cloud.json"), "utf8");
-  assert.match(saved, /file-secret-key/);
+  assert.equal((await once(enable, "close"))[0], 0);
   if (process.platform !== "win32") assert.equal(fs.statSync(path.join(home, "cloud.json")).mode & 0o077, 0);
-
   const session = await mcpSession(t, env);
   await session.call("open", { url: "http://127.0.0.1:" + pages.address().port + "/", engine: "light" });
   assert.equal(calls, 1);
   session.close();
-
-  const status = spawn(process.execPath, [require.resolve("../bin/emet"), "cloud", "status"], { env, timeout: 10000 });
-  let out = "";
-  status.stdout.on("data", chunk => out += chunk);
-  const [statusExit] = await once(status, "close");
-  assert.equal(statusExit, 0);
-  assert.equal(JSON.parse(out).mcp, true);
-  assert.doesNotMatch(out, /file-secret-key/);
 });

@@ -253,13 +253,25 @@ For a long-lived tab, create a `Session` with `LightEngine` or `ChromiumEngine`.
 
 To use a hosted check once you have access, set `EMET_CLOUD_URL` to the service origin and supply `EMET_CLOUD_API_KEY` through your environment, or run `emet cloud enable --url URL` and paste the key on stdin. HTTPS is required outside loopback. An explicit check sends the supplied URL, HTML and optional context. Redact secrets before sending anything.
 
-MCP checks are a separate opt-in. After the four clients already run `emet mcp`, enable checks once for the user account:
+MCP checks are a separate opt-in. After the four clients already run `emet mcp`, enable checks once for the user account. On a terminal the key is hidden and accepted with Enter. Piped stdin also works.
 
 ```sh
-emet cloud enable --url https://your-emet-cloud-origin
+npx emet-browser cloud enable --url https://your-emet-cloud-origin
+```
+
+```powershell
+npx emet-browser cloud enable --url https://your-emet-cloud-origin
 ```
 
 That writes `~/.emet/cloud.json` with owner-only permissions. Restart Claude Code, Codex, Cursor or Windsurf afterwards. The key is not written into those clients' MCP config. `EMET_CLOUD_MCP=1` plus credentials also enables MCP checks. With no credentials, MCP behavior stays the same as a local-only install.
+
+To skip remote checks for a host you already trust:
+
+```sh
+npx emet-browser cloud trust add example.com
+```
+
+The allowlist lives in a user-only file beside the credentials. The agent cannot edit it. A skipped check is reported as `cloud.trusted: true`; REVIEW is never treated as ALLOW.
 
 ```sh
 emet check https://example.org/catalog --html catalog.html --task "Read the catalog"
@@ -293,9 +305,13 @@ The client sends a JSON `POST /v1/check` with a bearer token. The request is lim
 
 The default timeout is ten seconds. Redirects, non-200 status codes and invalid responses reject the promise. The application decides how to act on a result.
 
-When MCP checks are enabled, `open`, `observe`, `extract`, `click`, `fill`, `select` and `press` check the current page first. The request contains the page URL, a redacted HTML snapshot, and the tool name with the resolved control name and `@` reference when there is one. Password, hidden and similarly named field values are cleared. Query values that look like tokens are replaced. Typed `fill` values, cookies, storage and request headers are not added as separate fields. Pages over 1 MiB are truncated to fit. An unchanged snapshot and action reuse the last completed decision.
+When MCP checks are enabled, `open` sends `action.type` `open`. `observe` and `extract` omit `action` and share one page-level verdict for that navigation. `click`, `fill` and `select` send a supported control action with a name that uniquely matches a visible control in the snapshot. `press` maps Enter or Space to `click` or `submit` on the named control; other keys reuse the page check. Optional `open.task` is the user's trusted instruction and stays fixed until the next `open`.
 
-Only `ALLOW` lets the tool continue. `BLOCK` stops it and returns the summary and reasons. `REVIEW` also stops it: REVIEW is not treated as ALLOW, and MCP has no silent override. Missing credentials, HTTP 401, 402, 413, 429, 5xx, timeouts and invalid responses fail closed the same way. A 429 reply includes `Retry-After` when the service sends it.
+The snapshot drops scripts, styles and SVG first and stays near 400 KB. Password, hidden and similarly named field values are cleared. Query values that look like tokens are replaced. Typed `fill` values, cookies, storage and request headers are not added as separate fields.
+
+A page-level ALLOW is cached for that navigation, including trivial DOM churn that leaves the URL and control names unchanged. Risky actions still get a fresh control check. If the service returns REVIEW with `action_unresolved`, MCP falls back to the page-level verdict and continues only when that page check is ALLOW, with `cloud.action_verified: false`. That keeps ordinary pages usable without treating the unresolved action as verified.
+
+Only `ALLOW` lets the tool continue. `BLOCK` stops it and returns the summary and reasons. Other `REVIEW` results also stop it. Missing credentials, HTTP 401, 402, 413, 429, 5xx, timeouts and invalid responses fail closed the same way. A 429 reply includes `Retry-After` when the service sends it. The default service limit is 60 checks per minute per key. Each completed check costs one credit. A stopped page stays loaded until the next `open` or `close`.
 
 </details>
 

@@ -27,8 +27,10 @@ const tool = (name, description, properties = {}, required = [], annotations) =>
   name, description, inputSchema: { type: "object", properties, required, additionalProperties: false },
   ...(annotations ? { annotations } : {}),
 });
+const openTool = tool("open", "Replace the current session, open an HTTP(S) URL, and wait for navigation to settle. Returns a verified step and a page map with @ control references. Call open before other tools. persist_check false disables save verification for the session. Failed navigation returns isError with step.status and step.code.", { url, engine, map, persist_check }, ["url"], write);
+const cloudOpen = tool("open", "Replace the current session, open an HTTP(S) URL, and wait for navigation to settle. Returns a verified step and a page map with @ control references. Call open before other tools. persist_check false disables save verification for the session. Optional task is the user's trusted instruction for cloud checks and is locked until the next open. Failed navigation returns isError with step.status and step.code.", { url, engine, map, persist_check, task: string("User's trusted instruction for this session's cloud checks.") }, ["url"], write);
 const tools = [
-  tool("open", "Replace the current session, open an HTTP(S) URL, and wait for navigation to settle. Returns a verified step and a page map with @ control references. Call open before other tools. persist_check false disables save verification for the session. Failed navigation returns isError with step.status and step.code.", { url, engine, map, persist_check }, ["url"], write),
+  openTool,
   tool("observe", "Read the current URL, title, page state, and map. The map lists @ references for click, fill, select, and press. Call observe after open and after page changes so references stay current. map interactive returns actionable controls only. Use diff to re-read the last action result.", { map }, [], read),
   tool("click", "Click one control and verify an observable effect such as navigation, content, state, a dialog, or a request. Use click for buttons, links, and custom widgets. The click can submit a form or follow a link. A blocked, no_effect, or failed step returns isError; check status and verified. persist false skips save verification for this action.", { target, persist }, ["target"], write),
   tool("fill", "Replace one field and verify its value. Page scripts can react immediately.", { target, value: { type: "string", description: "New text. Empty clears the field." }, persist }, ["target", "value"]),
@@ -66,18 +68,26 @@ function createBrowser(defaults, guard) {
     if (!guard?.enabled) return null;
     const verdict = await guard.inspect(name, args, session);
     if (!verdict) return null;
-    last = null;
-    return { error: verdict.error, cloud: verdict.cloud };
+    if (verdict.blocked) {
+      last = null;
+      return { stop: { error: verdict.error, cloud: verdict.cloud } };
+    }
+    return { cloud: verdict.cloud };
+  }
+  function attach(result, note) {
+    return note?.cloud ? { ...result, cloud: note.cloud } : result;
   }
   async function perform(name, args) {
     switch (name) {
       case "observe": {
-        const stop = await blocked(name, args);
-        return stop || session.observe({ ...args, sizes: false });
+        const note = await blocked(name, args);
+        if (note?.stop) return note.stop;
+        return attach(await session.observe({ ...args, sizes: false }), note);
       }
       case "extract": {
-        const stop = await blocked(name, args);
-        return stop || (await session.extract({ match: args })).match;
+        const note = await blocked(name, args);
+        if (note?.stop) return note.stop;
+        return attach((await session.extract({ match: args })).match, note);
       }
       case "diff":
         if (!last) throw new Error("No prior step. Call open first.");
@@ -91,22 +101,24 @@ function createBrowser(defaults, guard) {
     let result;
     if (name === "open") {
       try {
-        result = await session.open({ engine: "auto", ...args, output: "diff", dialogs: "dismiss" });
+        const { task, ...openArgs } = args;
+        result = await session.open({ engine: "auto", ...openArgs, output: "diff", dialogs: "dismiss" });
       } catch (e) {
         await session.close();
         throw e;
       }
       if (result.step?.status === "ok") {
-        const stop = await blocked(name, args);
-        if (stop) {
+        const note = await blocked(name, args);
+        if (note?.stop) {
           const { i, action, status, verified } = result.step;
-          return { ...stop, step: { i, action, status, verified } };
+          return { ...note.stop, step: { i, action, status, verified } };
         }
+        result = attach(result, note);
       }
     } else {
-      const stop = await blocked(name, args);
-      if (stop) return stop;
-      result = await session.step({ action: name, ...args, strict: true });
+      const note = await blocked(name, args);
+      if (note?.stop) return note.stop;
+      result = attach(await session.step({ action: name, ...args, strict: true }), note);
     }
     const { i, action, status, verified, code, persisted, persistence_note, suspected_loss, diff } = result.step;
     last = { i, action, status, verified, code, persisted, persistence_note, suspected_loss, diff };
@@ -130,9 +142,10 @@ async function main(argv = []) {
   }
 
   const guard = require("../cloud-mcp").createMcpGuard();
+  const listed = guard.enabled ? tools.map(item => item.name === "open" ? cloudOpen : item) : tools;
   const activeTools = guard.enabled
-    ? tools.map((item) => (CHECKED.has(item.name) ? { ...item, description: item.description + guard.note } : item))
-    : tools;
+    ? listed.map((item) => (CHECKED.has(item.name) ? { ...item, description: item.description + guard.note } : item))
+    : listed;
   const activeInstructions = guard.enabled ? instructions + cloudInstructions : instructions;
 
   const input = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });

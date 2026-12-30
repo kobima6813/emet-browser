@@ -94,6 +94,49 @@ function credentialsPath() {
   return path.join(os.homedir(), ".emet", "cloud.json");
 }
 
+function trustPath() {
+  if (process.env.EMET_CLOUD_TRUST) return path.resolve(process.env.EMET_CLOUD_TRUST);
+  return path.join(path.dirname(credentialsPath()), "cloud-trust.json");
+}
+
+function readTrustFile(file = trustPath()) {
+  const info = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!info) return [];
+  if (!info.isFile()) throw new Error("Cloud trust path must be a regular file");
+  if (process.platform !== "win32" && (info.mode & 0o077)) {
+    throw new Error("Cloud trust file must be readable only by its owner");
+  }
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    throw new Error("Cloud trust file is not valid JSON");
+  }
+  const hosts = Array.isArray(data) ? data : data?.hosts;
+  if (!Array.isArray(hosts) || !hosts.every(host => typeof host === "string" && host.trim())) {
+    throw new Error("Cloud trust file is invalid");
+  }
+  return [...new Set(hosts.map(host => host.trim().toLowerCase()))];
+}
+
+function writeTrustFile(hosts, file = trustPath()) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = file + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify({ hosts: [...new Set(hosts.map(host => host.trim().toLowerCase()))] }, null, 2) + "\n", { mode: 0o600 });
+  fs.renameSync(tmp, file);
+  try { fs.chmodSync(file, 0o600); } catch { /* Windows cannot express POSIX modes */ }
+  return file;
+}
+
+function hostTrusted(url, hosts = readTrustFile()) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return hosts.includes(host);
+  } catch {
+    return false;
+  }
+}
+
 function readCredentialsFile(file = credentialsPath()) {
   const info = fs.lstatSync(file, { throwIfNoEntry: false });
   if (!info) return null;
@@ -204,4 +247,5 @@ function createCloudClient({
 module.exports = {
   REQUEST_LIMIT, CloudCheckError, createCloudClient, encode, loadCloudCredentials,
   mcpChecksRequested, credentialsPath, readCredentialsFile, writeCredentialsFile, clearCredentialsFile,
+  trustPath, readTrustFile, writeTrustFile, hostTrusted,
 };
