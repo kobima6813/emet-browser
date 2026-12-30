@@ -19,20 +19,23 @@ const map = { ...string("Full page or actionable elements only. Defaults to full
 const target = string("Current map reference such as @4, CSS selector, or label=Name.");
 const persist = { type: "boolean", description: "Override save verification for this action. False skips the check." };
 const persist_check = { type: "boolean", description: "Verify saves in this session. Enabled by default." };
-const tool = (name, description, properties = {}, required = []) => ({
+const read = { readOnlyHint: true, openWorldHint: false };
+const write = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true };
+const tool = (name, description, properties = {}, required = [], annotations) => ({
   name, description, inputSchema: { type: "object", properties, required, additionalProperties: false },
+  ...(annotations ? { annotations } : {}),
 });
 const tools = [
-  tool("open", "Replace the current session and return a verified navigation step and page map.", { url, engine, map, persist_check }, ["url"]),
-  tool("observe", "Read the current page map and fresh control references.", { map }),
-  tool("click", "Click one control and verify the effect. Can submit forms.", { target, persist }, ["target"]),
+  tool("open", "Replace the current session, open an HTTP(S) URL, and wait for navigation to settle. Returns a verified step and a page map with @ control references. Call open before other tools. persist_check false disables save verification for the session. Failed navigation returns isError with step.status and step.code.", { url, engine, map, persist_check }, ["url"], write),
+  tool("observe", "Read the current URL, title, page state, and map. The map lists @ references for click, fill, select, and press. Call observe after open and after page changes so references stay current. map interactive returns actionable controls only. Use diff to re-read the last action result.", { map }, [], read),
+  tool("click", "Click one control and verify an observable effect such as navigation, content, state, a dialog, or a request. Use click for buttons, links, and custom widgets. The click can submit a form or follow a link. A blocked, no_effect, or failed step returns isError; check status and verified. persist false skips save verification for this action.", { target, persist }, ["target"], write),
   tool("fill", "Replace one field and verify its value. Page scripts can react immediately.", { target, value: { type: "string", description: "New text. Empty clears the field." }, persist }, ["target", "value"]),
-  tool("select", "Choose an option by value or text.", { target, value: string("Option value or label."), persist }, ["target", "value"]),
+  tool("select", "Choose one option on a native select by option value or visible label. Use select for a select element. Text entry uses fill, and a custom dropdown uses click. A changed choice fires input and change. The step reports status, verified, and page changes. A missing option, disabled option, or non-select target returns isError with step.code. persist false skips save verification.", { target, value: string("Option value or label."), persist }, ["target", "value"], write),
   tool("press", "Press a key on the target or focused control. Enter can submit forms.", { key: string("Key name such as Enter or Tab."), target, persist }, ["key"]),
   tool("extract", "Read text or an attribute from visible CSS matches.", {
     css: string("CSS selector."), attr: string("Optional attribute, e.g. href."), all: { type: "boolean", description: "Return all matches instead of the first." },
   }, ["css"]),
-  tool("diff", "Read the last open or action's verified status and page changes without repeating it."),
+  tool("diff", "Read the stored result of the most recent open, click, fill, select, or press without repeating it. Returns status, verified, code, persist fields, and page-map changes. Use observe for a fresh map. Returns isError when no open or action has run since close.", {}, [], read),
   tool("close", "Discard the current session. Use open to start another."),
 ];
 
